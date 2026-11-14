@@ -1,5 +1,6 @@
 # Camera
 vendor.camera.sensor.               u:object_r:vendor_camera_sensor_prop:s0
+persist.vendor.cam.3pjfif           u:object_r:vendor_camera_prop:s0 exact string
 
 # Fingerprint
 persist.vendor.sys.fp.              u:object_r:vendor_fp_prop:s0
