@@ -418,6 +418,11 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
 DEVICE_MANIFEST_FILE += \
     device/xiaomi/veux/vintf/manifest.xml
 
+# IPACM registers both HIDL interfaces through liboffloadhal.
+ifneq ($(filter ipacm,$(PRODUCT_PACKAGES)),)
+DEVICE_MANIFEST_FILE += device/xiaomi/veux/vintf/manifest_tetheroffload.xml
+endif
+
 DEVICE_MATRIX_FILE := \
     hardware/qcom-caf/common/compatibility_matrix.xml
 
