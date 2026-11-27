@@ -17,6 +17,7 @@ genfscon sysfs /devices/platform/soc/soc:silead_fp                              
 
 # Touchpanel
 genfscon proc /tp_gesture                                                          u:object_r:proc_touchpanel:s0
+genfscon proc /tp_display_inactive                                                 u:object_r:proc_touchpanel:s0
 
 # USB
 until_board_api(202604, `genfscon sysfs /devices/platform/soc/4c90000.i2c/i2c-3/3-004e/tcpc/type_c_port0/dual-role-type_c_port0 u:object_r:vendor_sysfs_usb_c:s0')
