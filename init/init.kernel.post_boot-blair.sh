@@ -32,8 +32,8 @@
 #=============================================================================
 
 function configure_zram_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
+	MemTotal=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
+	[ -n "$MemTotal" ] || return
 
 	# Zram disk - 75% for < 2GB devices .
 	# For >2GB devices, size = 50% of RAM size. Limit the size to 4GB.
@@ -52,10 +52,16 @@ function configure_zram_parameters() {
 	fi
 
 	if [ -f /sys/block/zram0/disksize ]; then
+		# Never reformat an already active swap device.
+		if grep -q '/zram0[[:space:]]' /proc/swaps; then
+			return
+		fi
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
-		echo "$zRamSizeMB""$diskSizeUnit" > /sys/block/zram0/disksize
+		if ! echo "$zRamSizeMB$diskSizeUnit" > /sys/block/zram0/disksize; then
+			return
+		fi
 
 		# ZRAM may use more memory than it saves if SLAB_STORE_USER
 		# debug option is enabled.
@@ -66,33 +72,33 @@ function configure_zram_parameters() {
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
-		mkswap /dev/block/zram0
-		swapon /dev/block/zram0 -p 32758
+		if mkswap /dev/block/zram0; then
+			swapon /dev/block/zram0 -p 32758
+		fi
 	fi
 }
 
 function configure_memory_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
+	MemTotal=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
+	[ -n "$MemTotal" ] || return
 	# Set Memory parameters.
 
-	# Set swappiness to 100 for all targets
-	#echo 100 > /proc/sys/vm/swappiness
+	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
+	echo 100 > /proc/sys/vm/swappiness
 
-        # Set swappiness to 180 for all targets
-	echo 180 > /proc/sys/vm/swappiness
+	# Start background reclaim earlier to reduce direct-reclaim stalls.
+	echo 20 > /proc/sys/vm/watermark_scale_factor
 
-	# Disable wsf for all targets beacause we are using efk.
-	# wsf Range : 1..1000 So set to bare minimum value 1.
-	echo 1 > /proc/sys/vm/watermark_scale_factor
+	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
+	# WBT and MQ-deadline handle the corresponding block-layer latency.
+	[ ! -w /proc/sys/vm/dirty_background_bytes ] || echo 33554432 > /proc/sys/vm/dirty_background_bytes
+	[ ! -w /proc/sys/vm/dirty_bytes ] || echo 134217728 > /proc/sys/vm/dirty_bytes
 	# Disable the feature of watermark boost for 8G and below device
-	if [ $MemTotal -le 8388608 ]; then
+	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
 	configure_zram_parameters
 
-	#Spawn 2 kswapd threads which can help in fast reclaiming of pages
-	echo 1 > /proc/sys/vm/kswapd_threads
 }
 
 # Core control parameters for silver
