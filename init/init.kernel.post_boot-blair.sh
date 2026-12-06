@@ -32,24 +32,14 @@
 #=============================================================================
 
 function configure_zram_parameters() {
-	MemTotal=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
-	[ -n "$MemTotal" ] || return
-
-	# Zram disk - 75% for < 2GB devices .
-	# For >2GB devices, size = 50% of RAM size. Limit the size to 4GB.
-
-	let RamSizeGB="( $MemTotal / 1048576 ) + 1"
-	diskSizeUnit=M
-	if [ $RamSizeGB -le 2 ]; then
-		let zRamSizeMB="( $RamSizeGB * 1024 ) * 3 / 4"
+	# Round usable KiB up to the RAM tier without promoting exact GiB sizes.
+	ram_gib=$(((MemTotal + 1048575) / 1048576))
+	if [ "$ram_gib" -le 2 ]; then
+		zRamSizeMB=$((ram_gib * 768))
 	else
-		let zRamSizeMB="( $RamSizeGB * 1024 ) / 2"
+		zRamSizeMB=$((ram_gib * 512))
 	fi
-
-	# use MB avoid 32 bit overflow
-	if [ $zRamSizeMB -gt 4096 ]; then
-		let zRamSizeMB=4096
-	fi
+	[ "$zRamSizeMB" -le 4096 ] || zRamSizeMB=4096
 
 	if [ -f /sys/block/zram0/disksize ]; then
 		# Never reformat an already active swap device.
@@ -59,7 +49,7 @@ function configure_zram_parameters() {
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
-		if ! echo "$zRamSizeMB$diskSizeUnit" > /sys/block/zram0/disksize; then
+		if ! echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; then
 			return
 		fi
 

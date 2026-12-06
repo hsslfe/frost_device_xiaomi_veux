@@ -31,22 +31,22 @@
     {
       "Name": "UclampTAMin",
       "Path": "/dev/cpuctl/top-app/cpu.uclamp.min",
-      "Values": ["0", "25", "35", "50"],
-      "DefaultIndex": 0,
+      "Values": ["50", "35", "25", "0"],
+      "DefaultIndex": 3,
       "ResetOnInit": true
     },
     {
       "Name": "UclampFgMin",
       "Path": "/dev/cpuctl/foreground/cpu.uclamp.min",
-      "Values": ["0", "30"],
-      "DefaultIndex": 0,
+      "Values": ["30", "0"],
+      "DefaultIndex": 1,
       "ResetOnInit": true
     },
     {
       "Name": "UclampFgWinMin",
       "Path": "/dev/cpuctl/foreground_window/cpu.uclamp.min",
-      "Values": ["0", "30"],
-      "DefaultIndex": 0,
+      "Values": ["30", "0"],
+      "DefaultIndex": 1,
       "ResetOnInit": true
     },
     {
@@ -64,8 +64,8 @@
     {
       "Name": "GPUMaxFreq",
       "Path": "/sys/class/kgsl/kgsl-3d0/devfreq/max_freq",
-      "Values": ["840000000", "650000000", "390000000", "266000000"],
-      "DefaultIndex": 0,
+      "Values": ["266000000", "390000000", "650000000", "840000000"],
+      "DefaultIndex": 3,
       "ResetOnInit": true
     },
     {
