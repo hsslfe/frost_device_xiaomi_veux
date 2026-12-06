@@ -182,7 +182,7 @@ do
 
 done
 
-echo N > /sys/module/lpm_levels/parameters/sleep_disabled
+# The kernel's panel notifier owns the read-only sleep_disabled parameter.
 
 configure_memory_parameters
 
