@@ -98,8 +98,8 @@ function configure_memory_parameters() {
 # cpuset parameters
 echo 0-2     > /dev/cpuset/background/cpus
 echo 0-3     > /dev/cpuset/system-background/cpus
-[ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/foreground/cpus
+[ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
 # configure governor settings for silver cluster
