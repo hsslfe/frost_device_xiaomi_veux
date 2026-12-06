@@ -41,29 +41,16 @@ on boot
     # Set the default message loglevel to KERN_INFO
     write /proc/sys/kernel/printk "4 6 1 7"
 
-    # set the io-scheduler to bfq on all mq support devices
-    write /sys/block/sda/queue/scheduler bfq
-    write /sys/block/sdb/queue/scheduler bfq
-    write /sys/block/sdc/queue/scheduler bfq
-    write /sys/block/sdd/queue/scheduler bfq
-    write /sys/block/sde/queue/scheduler bfq
-    write /sys/block/sdf/queue/scheduler bfq
-    write /sys/block/sdg/queue/scheduler bfq
-    write /sys/block/sdh/queue/scheduler bfq
-    write /sys/class/block/mmcblk0/queue/scheduler bfq
-    write /sys/class/block/mmcblk1/queue/scheduler bfq
-
-    # update io-scheduler tunables
-    write /sys/block/sda/queue/iosched/slice_idle 0
-    write /sys/block/sdb/queue/iosched/slice_idle 0
-    write /sys/block/sdc/queue/iosched/slice_idle 0
-    write /sys/block/sdd/queue/iosched/slice_idle 0
-    write /sys/block/sde/queue/iosched/slice_idle 0
-    write /sys/block/sdf/queue/iosched/slice_idle 0
-    write /sys/block/sdg/queue/iosched/slice_idle 0
-    write /sys/block/sdh/queue/iosched/slice_idle 0
-    write /sys/class/block/mmcblk0/queue/iosched/slice_idle 0
-    write /sys/class/block/mmcblk1/queue/iosched/slice_idle 0
+    # Use MQ-Deadline with block writeback throttling to limit read latency
+    # under sustained background writes. Keep removable MMC policy unchanged.
+    write /sys/block/sda/queue/scheduler mq-deadline
+    write /sys/block/sdb/queue/scheduler mq-deadline
+    write /sys/block/sdc/queue/scheduler mq-deadline
+    write /sys/block/sdd/queue/scheduler mq-deadline
+    write /sys/block/sde/queue/scheduler mq-deadline
+    write /sys/block/sdf/queue/scheduler mq-deadline
+    write /sys/block/sdg/queue/scheduler mq-deadline
+    write /sys/block/sdh/queue/scheduler mq-deadline
 
 service kernel-boot /vendor/bin/sh /vendor/bin/init.qti.kernel.sh
     class core

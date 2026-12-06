@@ -1,2 +1,10 @@
 # Audio service timeout
 audio.service.client_wait_ms=10000
+
+# ART: keep ordinary app compilation off the performance cluster.
+dalvik.vm.dex2oat-threads=4
+dalvik.vm.dex2oat-cpu-set=0,1,2,3
+
+# Background compilation should leave headroom for interactive tasks.
+dalvik.vm.background-dex2oat-threads=2
+dalvik.vm.background-dex2oat-cpu-set=0,1
