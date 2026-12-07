@@ -98,9 +98,19 @@ function configure_zram_parameters() {
 }
 
 function configure_memory_parameters() {
-	MemTotal=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
+	MemTotal=
+	while read -r field value unit; do
+		[ "$field" = "MemTotal:" ] || continue
+		case "$value" in
+			''|*[!0-9]*) break ;;
+		esac
+		if [ "$unit" = "kB" ] && [ "$value" -gt 0 ]; then
+			MemTotal=$value
+		fi
+		break
+	done < /proc/meminfo
 	if [ -z "$MemTotal" ]; then
-		zram_log "ERROR: MemTotal missing (awk or /proc/meminfo read failed); skipping memory setup"
+		zram_log "ERROR: cannot read a valid MemTotal from /proc/meminfo; skipping memory setup"
 		return
 	fi
 	zram_log "memory setup started: MemTotal_kB=$MemTotal"
