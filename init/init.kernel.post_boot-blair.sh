@@ -217,7 +217,7 @@ done
 
 # The kernel's panel notifier owns the read-only sleep_disabled parameter.
 
-zram_log "post-boot script reached memory initialization, pid=$"
+zram_log "post-boot script reached memory initialization, pid=$$"
 configure_memory_parameters
 zram_log "post-boot memory initialization returned"
 
