@@ -31,6 +31,14 @@
 # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #=============================================================================
 
+# Diagnostic messages go to both the kernel ring buffer and Android logcat.
+# Keep logging best-effort; it must not change post-boot behavior.
+zram_log() {
+    ( printf '%s\n' "<6>FrostZRAM: $*" > /dev/kmsg ) 2>/dev/null
+    /system/bin/log -p i -t FrostZRAM "$*" >/dev/null 2>&1
+    return 0
+}
+
 function configure_zram_parameters() {
 	# Round usable KiB up to the RAM tier without promoting exact GiB sizes.
 	ram_gib=$(((MemTotal + 1048575) / 1048576))
@@ -40,16 +48,28 @@ function configure_zram_parameters() {
 		zRamSizeMB=$((ram_gib * 512))
 	fi
 	[ "$zRamSizeMB" -le 4096 ] || zRamSizeMB=4096
+	zram_log "calculated zRAM: MemTotal_kB=$MemTotal ram_tier_GiB=$ram_gib target_MiB=$zRamSizeMB"
 
 	if [ -f /sys/block/zram0/disksize ]; then
 		# Never reformat an already active swap device.
-		if grep -q '/zram0[[:space:]]' /proc/swaps; then
+		swap_probe_error=$(grep -q '/zram0[[:space:]]' /proc/swaps 2>&1)
+		swap_probe_rc=$?
+		if [ "$swap_probe_rc" -eq 0 ]; then
+			zram_log "skip: zram0 is already active swap"
 			return
 		fi
-		if [ -f /sys/block/zram0/use_dedup ]; then
-			echo 1 > /sys/block/zram0/use_dedup
+		if [ "$swap_probe_rc" -ne 1 ]; then
+			zram_log "WARNING: /proc/swaps probe failed rc=$swap_probe_rc: $swap_probe_error"
 		fi
-		if ! echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; then
+		if [ -f /sys/block/zram0/use_dedup ]; then
+			if ! echo 1 > /sys/block/zram0/use_dedup; then
+				zram_log "WARNING: failed to set zRAM deduplication"
+			fi
+		fi
+		if disksize_error=$( { echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; } 2>&1 ); then
+			zram_log "disksize write OK: requested=${zRamSizeMB}M"
+		else
+			zram_log "ERROR: disksize write failed for ${zRamSizeMB}M: $disksize_error"
 			return
 		fi
 
@@ -62,15 +82,28 @@ function configure_zram_parameters() {
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
-		if mkswap /dev/block/zram0; then
-			swapon /dev/block/zram0 -p 32758
+		if mkswap_output=$(mkswap /dev/block/zram0 2>&1); then
+			zram_log "mkswap OK"
+			if swapon_error=$(swapon /dev/block/zram0 -p 32758 2>&1); then
+				zram_log "swapon OK: /dev/block/zram0 priority=32758"
+			else
+				zram_log "ERROR: swapon failed: $swapon_error"
+			fi
+		else
+			zram_log "ERROR: mkswap failed: $mkswap_output"
 		fi
+	else
+		zram_log "ERROR: /sys/block/zram0/disksize is missing"
 	fi
 }
 
 function configure_memory_parameters() {
 	MemTotal=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
-	[ -n "$MemTotal" ] || return
+	if [ -z "$MemTotal" ]; then
+		zram_log "ERROR: MemTotal missing (awk or /proc/meminfo read failed); skipping memory setup"
+		return
+	fi
+	zram_log "memory setup started: MemTotal_kB=$MemTotal"
 	# Set Memory parameters.
 
 	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
@@ -184,6 +217,8 @@ done
 
 # The kernel's panel notifier owns the read-only sleep_disabled parameter.
 
+zram_log "post-boot script reached memory initialization, pid=$"
 configure_memory_parameters
+zram_log "post-boot memory initialization returned"
 
 setprop vendor.post_boot.parsed 1
