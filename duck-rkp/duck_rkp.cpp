@@ -36,6 +36,13 @@ constexpr size_t kBufferSize = 0xa000;
 constexpr size_t kMaxRequest = 0x9000;
 constexpr const char* kLibrary = "/vendor/lib64/libkeymasterdeviceutils.so";
 
+constexpr size_t responseCapacity(size_t requestSize) {
+    // Veux QSEECom stages both buffers in one allocation and may round to 64 bytes.
+    if (requestSize > kMaxRequest) return 0;
+    const size_t alignedRequest = (requestSize + 63) & ~size_t{63};
+    return kBufferSize - alignedRequest;
+}
+
 enum Status : uint32_t { OK, INVALID_REQUEST, UNAVAILABLE, TRANSPORT, REJECTED, TIMEOUT };
 
 bool transfer(int fd, void* data, size_t size, bool writing) {
@@ -127,6 +134,9 @@ std::vector<uint8_t> encodeVendorRequest(uint32_t backend, const std::vector<uin
 }
 
 void vendorRequest(int fd, uint32_t backend, const std::vector<uint8_t>& payload) {
+    auto request = encodeVendorRequest(backend, payload);
+    const size_t capacity = responseCapacity(request.size());
+    if (capacity < 8) return reply(fd, INVALID_REQUEST, 0);
     void* library = dlopen(kLibrary, RTLD_NOW | RTLD_LOCAL);
     if (!library) return reply(fd, UNAVAILABLE, 0);
     using Constructor = void (*)(void*, int);
@@ -142,8 +152,7 @@ void vendorRequest(int fd, uint32_t backend, const std::vector<uint8_t>& payload
     // Observed vendor ABI: 0x40-byte object, security level 1 (TEE).
     alignas(16) std::array<uint8_t, 0x40> object{};
     construct(object.data(), 1);
-    auto request = encodeVendorRequest(backend, payload);
-    std::vector<uint8_t> response(kBufferSize);
+    std::vector<uint8_t> response(capacity);
     int32_t sentinel = INT32_MIN;
     memcpy(response.data(), &sentinel, 4);
     int status = sendCommand(object.data(), request.data(), request.size(),
@@ -158,7 +167,7 @@ void vendorRequest(int fd, uint32_t backend, const std::vector<uint8_t>& payload
     result = static_cast<int32_t>(le32toh(static_cast<uint32_t>(result)));
     size = le32toh(size);
     if (result != 0) return reply(fd, REJECTED, result);
-    if (size == 0 || size > kBufferSize - 8) return reply(fd, TRANSPORT, 0);
+    if (size == 0 || size > response.size() - 8) return reply(fd, TRANSPORT, 0);
     reply(fd, OK, 0, {response.begin() + 8, response.begin() + 8 + size});
 }
 
