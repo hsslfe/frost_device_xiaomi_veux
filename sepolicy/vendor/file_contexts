@@ -53,3 +53,6 @@
 
 # Xiaomi MAC
 /data/vendor/mac_addr(/.*)?                                                    u:object_r:vendor_wifi_vendor_data_file:s0
+
+# Duck RKP
+/vendor/bin/duck_rkp u:object_r:duck_rkp_exec:s0

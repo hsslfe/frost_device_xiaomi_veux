@@ -6,6 +6,9 @@ persist.vendor.sys.fp.              u:object_r:vendor_fp_prop:s0
 persist.vendor.sys.fp.info          u:object_r:vendor_fp_info_prop:s0
 persist.vendor.sys.fp.uid           u:object_r:vendor_fp_info_prop:s0
 
+# Keymint
+vendor.keymint.retry_timer          u:object_r:vendor_keymint_retry_timer_prop:s0
+
 # Mlipay
 persist.vendor.sys.pay.             u:object_r:vendor_mlipay_prop:s0
 persist.vendor.sys.provision.status u:object_r:vendor_mlipay_prop:s0
