@@ -36,12 +36,6 @@ constexpr size_t kBufferSize = 0xa000;
 constexpr size_t kMaxRequest = 0x9000;
 constexpr const char* kLibrary = "/vendor/lib64/libkeymasterdeviceutils.so";
 
-constexpr size_t responseCapacity(size_t requestSize) {
-    // Veux QSEECom stages both buffers in one allocation and may round to 64 bytes.
-    if (requestSize > kMaxRequest) return 0;
-    const size_t alignedRequest = (requestSize + 63) & ~size_t{63};
-    return kBufferSize - alignedRequest;
-}
 
 enum Status : uint32_t { OK, INVALID_REQUEST, UNAVAILABLE, TRANSPORT, REJECTED, TIMEOUT };
 
@@ -135,40 +129,87 @@ std::vector<uint8_t> encodeVendorRequest(uint32_t backend, const std::vector<uin
 
 void vendorRequest(int fd, uint32_t backend, const std::vector<uint8_t>& payload) {
     auto request = encodeVendorRequest(backend, payload);
-    const size_t capacity = responseCapacity(request.size());
-    if (capacity < 8) return reply(fd, INVALID_REQUEST, 0);
+    if (request.empty() || request.size() > kBufferSize - 64) {
+        return reply(fd, INVALID_REQUEST, 0);
+    }
+
     void* library = dlopen(kLibrary, RTLD_NOW | RTLD_LOCAL);
     if (!library) return reply(fd, UNAVAILABLE, 0);
     using Constructor = void (*)(void*, int);
     using Destructor = void (*)(void*);
     using Send = int (*)(void*, void*, uint32_t, void*, uint32_t);
+    using QseecomInit = void* (*)(void*);
+
     auto construct = reinterpret_cast<Constructor>(dlsym(library,
             "_ZN14keymasterutils14KeymasterUtilsC1E26keymaster_security_level_t"));
     auto destroy = reinterpret_cast<Destructor>(dlsym(library,
             "_ZN14keymasterutils14KeymasterUtilsD1Ev"));
     auto sendCommand = reinterpret_cast<Send>(dlsym(library,
             "_ZN14keymasterutils14KeymasterUtils8send_cmdEPvjS1_j"));
-    if (!construct || !destroy || !sendCommand) return reply(fd, UNAVAILABLE, 1);
-    // Observed vendor ABI: 0x40-byte object, security level 1 (TEE).
+    auto qseecomDevInit = reinterpret_cast<QseecomInit>(dlsym(library,
+            "_ZN14keymasterutils14KeymasterUtils16qseecom_dev_initEv"));
+
+    if (!construct || !destroy || !sendCommand) {
+        dlclose(library);
+        return reply(fd, UNAVAILABLE, 1);
+    }
+
+    // Veux uses the QSEECom shared ION buffer for both command buffers.
     alignas(16) std::array<uint8_t, 0x40> object{};
     construct(object.data(), 1);
-    std::vector<uint8_t> response(capacity);
-    int32_t sentinel = INT32_MIN;
-    memcpy(response.data(), &sentinel, 4);
-    int status = sendCommand(object.data(), request.data(), request.size(),
+
+    const size_t requestSize = request.size();
+    const size_t responseOffset = (requestSize + 63) & ~size_t{63};
+    const size_t responseCapacity = kBufferSize - responseOffset;
+    uint8_t* sharedBuffer = qseecomDevInit
+            ? static_cast<uint8_t*>(qseecomDevInit(object.data())) : nullptr;
+
+    int status;
+    int32_t result = INT32_MIN;
+    uint32_t size = 0;
+    std::vector<uint8_t> output;
+
+    if (sharedBuffer) {
+        memcpy(sharedBuffer, request.data(), requestSize);
+        memcpy(sharedBuffer + responseOffset, &result, sizeof(result));
+
+        status = sendCommand(object.data(), sharedBuffer, requestSize,
+                             sharedBuffer + responseOffset, responseCapacity);
+        if (status == 0) {
+            memcpy(&result, sharedBuffer + responseOffset, sizeof(result));
+            memcpy(&size, sharedBuffer + responseOffset + sizeof(result), sizeof(size));
+            result = static_cast<int32_t>(le32toh(static_cast<uint32_t>(result)));
+            size = le32toh(size);
+            if (result == 0 && size > 0 && size <= responseCapacity - 8) {
+                output.assign(sharedBuffer + responseOffset + 8,
+                              sharedBuffer + responseOffset + 8 + size);
+            }
+        }
+    } else {
+        // Keep compatibility with devices whose KeymasterUtils uses separate buffers.
+        std::vector<uint8_t> response(responseCapacity);
+        memcpy(response.data(), &result, sizeof(result));
+
+        status = sendCommand(object.data(), request.data(), requestSize,
                              response.data(), response.size());
+        if (status == 0) {
+            memcpy(&result, response.data(), sizeof(result));
+            memcpy(&size, response.data() + sizeof(result), sizeof(size));
+            result = static_cast<int32_t>(le32toh(static_cast<uint32_t>(result)));
+            size = le32toh(size);
+            if (result == 0 && size > 0 && size <= responseCapacity - 8) {
+                output.assign(response.begin() + 8, response.begin() + 8 + size);
+            }
+        }
+    }
+
     destroy(object.data());
     dlclose(library);
+
     if (status != 0) return reply(fd, TRANSPORT, status);
-    int32_t result;
-    uint32_t size;
-    memcpy(&result, response.data(), 4);
-    memcpy(&size, response.data() + 4, 4);
-    result = static_cast<int32_t>(le32toh(static_cast<uint32_t>(result)));
-    size = le32toh(size);
     if (result != 0) return reply(fd, REJECTED, result);
-    if (size == 0 || size > response.size() - 8) return reply(fd, TRANSPORT, 0);
-    reply(fd, OK, 0, {response.begin() + 8, response.begin() + 8 + size});
+    if (size == 0 || size > responseCapacity - 8) return reply(fd, TRANSPORT, 0);
+    reply(fd, OK, 0, output);
 }
 
 void serve(int fd) {
