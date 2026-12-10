@@ -43,14 +43,20 @@ function configure_zram_parameters() {
 
 	if [ -f /sys/block/zram0/disksize ]; then
 		# Never reformat an already active swap device.
-		if grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
-			return
-		fi
+		[ -r /proc/swaps ] || return 1
+		while read -r device rest; do
+			case "$device" in
+				*/zram0) return 0 ;;
+			esac
+		done < /proc/swaps
+		# Another service may have already configured this device.
+		read -r disksize < /sys/block/zram0/disksize || return 1
+		[ "$disksize" = 0 ] || return 1
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
 		if ! echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; then
-			return
+			return 1
 		fi
 
 		# ZRAM may use more memory than it saves if SLAB_STORE_USER
@@ -62,10 +68,15 @@ function configure_zram_parameters() {
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
-		if mkswap /dev/block/zram0; then
-			swapon /dev/block/zram0 -p 32758
-		fi
+		mkswap /dev/block/zram0 || return 1
+		swapon /dev/block/zram0 -p 32758 || return 1
+		while read -r device rest; do
+			case "$device" in
+				*/zram0) return 0 ;;
+			esac
+		done < /proc/swaps
 	fi
+	return 1
 }
 
 function configure_memory_parameters() {
@@ -86,8 +97,8 @@ function configure_memory_parameters() {
 	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
 	echo 100 > /proc/sys/vm/swappiness
 
-	# Use a smaller reclaim watermark gap.
-	echo 1 > /proc/sys/vm/watermark_scale_factor
+	# Keep the kernel's default reclaim gap under bursty allocations.
+	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 10 > /proc/sys/vm/watermark_scale_factor
 
 	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
 	# WBT and MQ-deadline handle the corresponding block-layer latency.
@@ -97,7 +108,7 @@ function configure_memory_parameters() {
 	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
-	configure_zram_parameters
+	configure_zram_parameters || log -p w -t FrostZRAM "Unable to confirm active zram0 swap"
 
 }
 
@@ -134,7 +145,6 @@ echo 0-2     > /dev/cpuset/background/cpus
 echo 0-3     > /dev/cpuset/system-background/cpus
 echo 0-7     > /dev/cpuset/foreground/cpus
 [ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
-echo 0-2,4-7 > /dev/cpuset/foreground/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
 # Turn off scheduler boost at the end
@@ -242,6 +252,18 @@ done
 
 # Apply the original idle setting only on kernels exposing a writable parameter.
 [ ! -w /sys/module/lpm_levels/parameters/sleep_disabled ] || echo N > /sys/module/lpm_levels/parameters/sleep_disabled
+
+# Keep short UI bursts responsive on kernels with a unified schedutil limit.
+for policy in policy0 policy6; do
+	limit=/sys/devices/system/cpu/cpufreq/$policy/schedutil/rate_limit_us
+	[ ! -w "$limit" ] || echo 500 > "$limit"
+done
+
+# Restore the kernel's non-rotational writeback target if disabled.
+queue=/sys/block/sda/queue
+if [ -w "$queue/wbt_lat_usec" ] && read -r target < "$queue/wbt_lat_usec" && [ "$target" = 0 ]; then
+	echo -1 > "$queue/wbt_lat_usec"
+fi
 
 configure_memory_parameters
 
