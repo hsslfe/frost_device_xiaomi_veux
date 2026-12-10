@@ -192,6 +192,6 @@ service svi_on /vendor/bin/ppd "svi:on"
 on property:ro.vendor.display.svi=1 && property:sys.boot_completed=1
     start svi_on
 
-on property:sys.boot_completed=1
-    # Enable PowerHAL hint processing
+on property:sys.boot_completed=1 && property:vendor.post_boot.parsed=1
+    # Start hint processing after the post-boot script has set CPU and bus floors.
     setprop vendor.powerhal.init 1
