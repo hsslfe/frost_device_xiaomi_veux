@@ -591,6 +591,12 @@
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
+      "Node": "UclampTAMin",
+      "Duration": 200,
+      "Value": "25"
+    },
+    {
+      "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPULittleClusterMinFreq",
       "Duration": 200,
       "Value": "1324800"
@@ -610,8 +616,8 @@
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "GPUMinFreq",
-      "Duration": 200,
-      "Value": "490000000"
+      "Duration": 120,
+      "Value": "650000000"
     },
     {
       "PowerHint": "DOUBLE_TAP_TO_WAKE",
