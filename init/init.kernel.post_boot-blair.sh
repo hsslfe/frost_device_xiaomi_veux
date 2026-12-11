@@ -43,20 +43,14 @@ function configure_zram_parameters() {
 
 	if [ -f /sys/block/zram0/disksize ]; then
 		# Never reformat an already active swap device.
-		[ -r /proc/swaps ] || return 1
-		while read -r device rest; do
-			case "$device" in
-				*/zram0) return 0 ;;
-			esac
-		done < /proc/swaps
-		# Another service may have already configured this device.
-		read -r disksize < /sys/block/zram0/disksize || return 1
-		[ "$disksize" = 0 ] || return 1
+		if grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
+			return
+		fi
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
 		if ! echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; then
-			return 1
+			return
 		fi
 
 		# ZRAM may use more memory than it saves if SLAB_STORE_USER
@@ -68,15 +62,10 @@ function configure_zram_parameters() {
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
-		mkswap /dev/block/zram0 || return 1
-		swapon /dev/block/zram0 -p 32758 || return 1
-		while read -r device rest; do
-			case "$device" in
-				*/zram0) return 0 ;;
-			esac
-		done < /proc/swaps
+		if mkswap /dev/block/zram0; then
+			swapon /dev/block/zram0 -p 32758
+		fi
 	fi
-	return 1
 }
 
 function configure_memory_parameters() {
@@ -108,7 +97,7 @@ function configure_memory_parameters() {
 	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
-	configure_zram_parameters || log -p w -t FrostZRAM "Unable to confirm active zram0 swap"
+	configure_zram_parameters
 
 }
 
