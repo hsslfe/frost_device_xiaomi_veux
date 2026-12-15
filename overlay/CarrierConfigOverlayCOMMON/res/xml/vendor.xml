@@ -529,6 +529,16 @@
     <carrier_config mcc="286" mnc="02">
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
+    <!-- Reliance Jio. Retry the internet data session sooner after failed
+         validation, keeping the cumulative delay before radio restart. -->
+    <carrier_config cid="2018">
+        <long-array name="data_stall_recovery_timers_long_array" num="4">
+            <item value="60000" />
+            <item value="300000" />
+            <item value="180000" />
+            <item value="180000" />
+        </long-array>
+    </carrier_config>
     <carrier_config mcc="405" mnc="840">
         <boolean name="carrier_vt_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
