@@ -32,30 +32,26 @@
 #=============================================================================
 
 function configure_zram_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
-
-	# Zram disk - 75% for < 2GB devices .
-	# For >2GB devices, size = 50% of RAM size. Limit the size to 4GB.
-
-	let RamSizeGB="( $MemTotal / 1048576 ) + 1"
-	diskSizeUnit=M
-	if [ $RamSizeGB -le 2 ]; then
-		let zRamSizeMB="( $RamSizeGB * 1024 ) * 3 / 4"
+	# Round usable KiB up to the RAM tier without promoting exact GiB sizes.
+	ram_gib=$(((MemTotal + 1048575) / 1048576))
+	if [ "$ram_gib" -le 2 ]; then
+		zRamSizeMB=$((ram_gib * 768))
 	else
-		let zRamSizeMB="( $RamSizeGB * 1024 ) / 2"
+		zRamSizeMB=$((ram_gib * 512))
 	fi
-
-	# use MB avoid 32 bit overflow
-	if [ $zRamSizeMB -gt 4096 ]; then
-		let zRamSizeMB=4096
-	fi
+	[ "$zRamSizeMB" -le 4096 ] || zRamSizeMB=4096
 
 	if [ -f /sys/block/zram0/disksize ]; then
+		# Never reformat an already active swap device.
+		if grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
+			return
+		fi
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
-		echo "$zRamSizeMB""$diskSizeUnit" > /sys/block/zram0/disksize
+		if ! echo "${zRamSizeMB}M" > /sys/block/zram0/disksize; then
+			return
+		fi
 
 		# ZRAM may use more memory than it saves if SLAB_STORE_USER
 		# debug option is enabled.
@@ -66,109 +62,122 @@ function configure_zram_parameters() {
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
-		mkswap /dev/block/zram0
-		swapon /dev/block/zram0 -p 32758
+		if mkswap /dev/block/zram0; then
+			swapon /dev/block/zram0 -p 32758
+		fi
 	fi
 }
 
 function configure_memory_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
+	MemTotal=
+	while read -r field value unit; do
+		[ "$field" = "MemTotal:" ] || continue
+		case "$value" in
+			''|*[!0-9]*) break ;;
+		esac
+		if [ "$unit" = "kB" ] && [ "$value" -gt 0 ]; then
+			MemTotal=$value
+		fi
+		break
+	done < /proc/meminfo
+	[ -n "$MemTotal" ] || return
 	# Set Memory parameters.
 
-	# Set swappiness to 100 for all targets
-	#echo 100 > /proc/sys/vm/swappiness
+	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
+	echo 100 > /proc/sys/vm/swappiness
 
-        # Set swappiness to 180 for all targets
-	echo 180 > /proc/sys/vm/swappiness
+	# Keep the kernel's default reclaim gap under bursty allocations.
+	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 10 > /proc/sys/vm/watermark_scale_factor
 
-	# Disable wsf for all targets beacause we are using efk.
-	# wsf Range : 1..1000 So set to bare minimum value 1.
-	echo 1 > /proc/sys/vm/watermark_scale_factor
+	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
+	# WBT and MQ-deadline handle the corresponding block-layer latency.
+	[ ! -w /proc/sys/vm/dirty_background_bytes ] || echo 33554432 > /proc/sys/vm/dirty_background_bytes
+	[ ! -w /proc/sys/vm/dirty_bytes ] || echo 134217728 > /proc/sys/vm/dirty_bytes
 	# Disable the feature of watermark boost for 8G and below device
-	if [ $MemTotal -le 8388608 ]; then
+	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
 	configure_zram_parameters
 
-	#Spawn 2 kswapd threads which can help in fast reclaiming of pages
-	echo 1 > /proc/sys/vm/kswapd_threads
 }
 
+# Preserve the original scheduler tunables on kernels exposing their nodes.
 # Core control parameters for silver
-echo 0 0 0 0 1 1 > /sys/devices/system/cpu/cpu0/core_ctl/not_preferred
-echo 4 > /sys/devices/system/cpu/cpu0/core_ctl/min_cpus
-echo 60 > /sys/devices/system/cpu/cpu0/core_ctl/busy_up_thres
-echo 40 > /sys/devices/system/cpu/cpu0/core_ctl/busy_down_thres
-echo 100 > /sys/devices/system/cpu/cpu0/core_ctl/offline_delay_ms
-echo 8 > /sys/devices/system/cpu/cpu0/core_ctl/task_thres
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/not_preferred ] || echo 0 0 0 0 1 1 > /sys/devices/system/cpu/cpu0/core_ctl/not_preferred
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/min_cpus ] || echo 4 > /sys/devices/system/cpu/cpu0/core_ctl/min_cpus
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/busy_up_thres ] || echo 60 > /sys/devices/system/cpu/cpu0/core_ctl/busy_up_thres
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/busy_down_thres ] || echo 40 > /sys/devices/system/cpu/cpu0/core_ctl/busy_down_thres
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/offline_delay_ms ] || echo 100 > /sys/devices/system/cpu/cpu0/core_ctl/offline_delay_ms
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/task_thres ] || echo 8 > /sys/devices/system/cpu/cpu0/core_ctl/task_thres
 
 # Enable Core control for Silver
-echo 1 > /sys/devices/system/cpu/cpu0/core_ctl/enable
+[ ! -w /sys/devices/system/cpu/cpu0/core_ctl/enable ] || echo 1 > /sys/devices/system/cpu/cpu0/core_ctl/enable
 
 # Disable Core control on gold
-echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
+[ ! -w /sys/devices/system/cpu/cpu6/core_ctl/enable ] || echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
 
 # Setting b.L scheduler parameters
-echo 65 > /proc/sys/kernel/sched_downmigrate
-echo 60 > /proc/sys/kernel/sched_upmigrate
-echo 85 > /proc/sys/kernel/sched_group_downmigrate
-echo 85 > /proc/sys/kernel/sched_group_upmigrate
-echo 1 > /proc/sys/kernel/sched_walt_rotate_big_tasks
-echo 0 > /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus
-echo 0 > /proc/sys/kernel/sched_busy_hysteresis_enable_cpus
-echo 5 > /proc/sys/kernel/sched_ravg_window_nr_ticks
+[ ! -w /proc/sys/kernel/sched_downmigrate ] || echo 65 > /proc/sys/kernel/sched_downmigrate
+[ ! -w /proc/sys/kernel/sched_upmigrate ] || echo 60 > /proc/sys/kernel/sched_upmigrate
+[ ! -w /proc/sys/kernel/sched_group_downmigrate ] || echo 85 > /proc/sys/kernel/sched_group_downmigrate
+[ ! -w /proc/sys/kernel/sched_group_upmigrate ] || echo 85 > /proc/sys/kernel/sched_group_upmigrate
+[ ! -w /proc/sys/kernel/sched_walt_rotate_big_tasks ] || echo 1 > /proc/sys/kernel/sched_walt_rotate_big_tasks
+[ ! -w /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus
+[ ! -w /proc/sys/kernel/sched_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_busy_hysteresis_enable_cpus
+[ ! -w /proc/sys/kernel/sched_ravg_window_nr_ticks ] || echo 5 > /proc/sys/kernel/sched_ravg_window_nr_ticks
 
 # disable unfiltering
-echo 20000000 > /proc/sys/kernel/sched_task_unfilter_period
+[ ! -w /proc/sys/kernel/sched_task_unfilter_period ] || echo 20000000 > /proc/sys/kernel/sched_task_unfilter_period
 
 # cpuset parameters
 echo 0-2     > /dev/cpuset/background/cpus
 echo 0-3     > /dev/cpuset/system-background/cpus
-echo 4-7     > /dev/cpuset/foreground/boost/cpus
-echo 0-2,4-7 > /dev/cpuset/foreground/cpus
+echo 0-7     > /dev/cpuset/foreground/cpus
+[ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
 # Turn off scheduler boost at the end
-echo 0 > /proc/sys/kernel/sched_boost
+[ ! -w /proc/sys/kernel/sched_boost ] || echo 0 > /proc/sys/kernel/sched_boost
 
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us
-echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us
-echo 1113600 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq
+[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us
+[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us
+[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq ] || echo 1113600 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq
 echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
 
 # configure governor settings for gold cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor
-echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us
-echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us
-echo 1228800 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq
+[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us
+[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us
+[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq ] || echo 1228800 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
 
 # Colocation V3 settings
-echo 680000 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq
-echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq
-echo 35 > /proc/sys/kernel/sched_min_task_util_for_boost
-echo 35 > /proc/sys/kernel/sched_min_task_util_for_colocation
+[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq ] || echo 680000 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq
+[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq
+[ ! -w /proc/sys/kernel/sched_min_task_util_for_boost ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_boost
+[ ! -w /proc/sys/kernel/sched_min_task_util_for_colocation ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_colocation
 
 # sched_load_boost as -6 is equivalent to target load as 85. It is per cpu tunable.
-echo -6 > /sys/devices/system/cpu/cpu6/sched_load_boost
-echo -6 > /sys/devices/system/cpu/cpu7/sched_load_boost
-echo 70 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load
+[ ! -w /sys/devices/system/cpu/cpu6/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu6/sched_load_boost
+[ ! -w /sys/devices/system/cpu/cpu7/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu7/sched_load_boost
+[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load ] || echo 70 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load
 
 # configure input boost settings
-echo "0:1516800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
-echo 120 > /sys/devices/system/cpu/cpu_boost/input_boost_ms
-echo "0:1804800 1:0 2:0 3:0 4:0 5:0 6:2208000 7:0" > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq
-echo 400 > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms
+[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_freq ] || echo "0:1516800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
+[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_ms ] || echo 120 > /sys/devices/system/cpu/cpu_boost/input_boost_ms
+[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq ] || echo "0:1804800 1:0 2:0 3:0 4:0 5:0 6:2208000 7:0" > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq
+[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms ] || echo 400 > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms
 
 # Enable bus-dcvs
 for device in /sys/devices/platform/soc
 do
 	for cpubw in $device/*cpu-cpu-ddr-bw/devfreq/*cpu-cpu-ddr-bw
 	do
-		cat $cpubw/available_frequencies | cut -d " " -f 1 > $cpubw/min_freq
+		[ -e "$cpubw/governor" ] || continue
+		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$cpubw/available_frequencies")
+		[ -z "$min_freq" ] || echo "$min_freq" > "$cpubw/min_freq"
 		echo "bw_hwmon" > $cpubw/governor
 		echo "762 1144 1720 2086 2597 2929 3879 5161 5931 6881 7980" > $cpubw/bw_hwmon/mbps_zones
 		echo 4 > $cpubw/bw_hwmon/sample_ms
@@ -185,21 +194,27 @@ do
 	# configure compute settings for silver latfloor
 	for latfloor in $device/*cpu0-cpu*latfloor/devfreq/*cpu0-cpu*latfloor
 	do
-		cat $latfloor/available_frequencies | cut -d " " -f 1 > $latfloor/min_freq
+		[ -e "$latfloor/available_frequencies" ] || continue
+		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
+		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
 		echo 8 > $latfloor/polling_interval
 	done
 
 	# configure compute settings for gold latfloor
 	for latfloor in $device/*cpu6-cpu*latfloor/devfreq/*cpu6-cpu*latfloor
 	do
-		cat $latfloor/available_frequencies | cut -d " " -f 1 > $latfloor/min_freq
+		[ -e "$latfloor/available_frequencies" ] || continue
+		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
+		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
 		echo 8 > $latfloor/polling_interval
 	done
 
 	# configure mem_latency settings for DDR scaling
 	for memlat in $device/*lat/devfreq/*lat
 	do
-		cat $memlat/available_frequencies | cut -d " " -f 1 > $memlat/min_freq
+		[ -e "$memlat/available_frequencies" ] || continue
+		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$memlat/available_frequencies")
+		[ -z "$min_freq" ] || echo "$min_freq" > "$memlat/min_freq"
 		echo 8 > $memlat/polling_interval
 		echo 400 > $memlat/mem_latency/ratio_ceil
 	done
@@ -207,6 +222,7 @@ do
 	#Gold CPU6 L3 ratio ceil
 	for l3gold in $device/*cpu6-cpu-l3-lat/devfreq/*cpu6-cpu-l3-lat
 	do
+		[ -e "$l3gold/mem_latency/ratio_ceil" ] || continue
 		echo 4000 > $l3gold/mem_latency/ratio_ceil
 		echo 25000 > $l3gold/mem_latency/wb_filter_ratio
 		echo 60 > $l3gold/mem_latency/wb_pct_thres
@@ -215,6 +231,7 @@ do
 	#Gold CPU7 L3 ratio ceil
 	for l3gold in $device/*cpu7-cpu-l3-lat/devfreq/*cpu7-cpu-l3-lat
 	do
+		[ -e "$l3gold/mem_latency/ratio_ceil" ] || continue
 		echo 4000 > $l3gold/mem_latency/ratio_ceil
 		echo 25000 > $l3gold/mem_latency/wb_filter_ratio
 		echo 60 > $l3gold/mem_latency/wb_pct_thres
@@ -222,7 +239,20 @@ do
 
 done
 
-echo N > /sys/module/lpm_levels/parameters/sleep_disabled
+# Apply the original idle setting only on kernels exposing a writable parameter.
+[ ! -w /sys/module/lpm_levels/parameters/sleep_disabled ] || echo N > /sys/module/lpm_levels/parameters/sleep_disabled
+
+# Keep short UI bursts responsive on kernels with a unified schedutil limit.
+for policy in policy0 policy6; do
+	limit=/sys/devices/system/cpu/cpufreq/$policy/schedutil/rate_limit_us
+	[ ! -w "$limit" ] || echo 500 > "$limit"
+done
+
+# Restore the kernel's non-rotational writeback target if disabled.
+queue=/sys/block/sda/queue
+if [ -w "$queue/wbt_lat_usec" ] && read -r target < "$queue/wbt_lat_usec" && [ "$target" = 0 ]; then
+	echo -1 > "$queue/wbt_lat_usec"
+fi
 
 configure_memory_parameters
 
