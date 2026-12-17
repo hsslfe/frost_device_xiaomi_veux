@@ -25,5 +25,5 @@
     <string name="config_protectedCameraId" translatable="false">1</string>
 
     <!--  Flag to turn on the rendering of the above path or not  -->
-    <bool name="config_enableDisplayCutoutProtection">true</bool>
+    <bool name="config_enableDisplayCutoutProtection">false</bool>
 </resources>
