@@ -62,6 +62,13 @@
       "ResetOnInit": true
     },
     {
+      "Name": "PMQoSCpuDmaLatency",
+      "Path": "/dev/cpu_dma_latency",
+      "Values": ["44", "-1"],
+      "DefaultIndex": 1,
+      "HoldFd": true
+    },
+    {
       "Name": "GPUMaxFreq",
       "Path": "/sys/class/kgsl/kgsl-3d0/devfreq/max_freq",
       "Values": ["266000000", "390000000", "650000000", "840000000"],
@@ -606,32 +613,38 @@
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
+      "Node": "PMQoSCpuDmaLatency",
+      "Duration": 300,
+      "Value": "44"
+    },
+    {
+      "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "UclampTAMin",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "50"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "UclampTALatency",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "1"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPULittleClusterMinFreq",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "1324800"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUBWMinFreq",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "5161"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUBigClusterMinFreq",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "1804800"
     },
     {
@@ -649,13 +662,13 @@
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUDDRLatBigMinFreq",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "5161"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "L3BigClusterMinFreq",
-      "Duration": 200,
+      "Duration": 300,
       "Value": "1171200000"
     },
     {
