@@ -1,3 +1,6 @@
 type proc_touchpanel, fs_type, proc_type;
 allow hal_power_default proc_touchpanel:dir search;
 allow hal_power_default proc_touchpanel:file rw_file_perms;
+
+# Hold a CPU idle latency request during display updates.
+allow hal_power_default vendor_latency_device:chr_file { open write };
