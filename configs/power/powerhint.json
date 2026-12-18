@@ -608,7 +608,13 @@
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "UclampTAMin",
       "Duration": 200,
-      "Value": "25"
+      "Value": "50"
+    },
+    {
+      "PowerHint": "DISPLAY_UPDATE_IMMINENT",
+      "Node": "UclampTALatency",
+      "Duration": 200,
+      "Value": "1"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
@@ -626,7 +632,7 @@
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUBigClusterMinFreq",
       "Duration": 200,
-      "Value": "1228800"
+      "Value": "1804800"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
