@@ -264,3 +264,11 @@ ro.vendor.perf.framepacing.enable=1
 debug.hwui.use_hint_manager=true
 debug.hwui.use_buffer_age=true
 debug.hwui.target_cpu_time_percent=50
+
+# Dolby and Mi Sound (OS1.0.9.0.TKCINXM)
+persist.vendor.audio.misound.disable=true
+ro.vendor.audio.dolby.dax.support=true
+ro.vendor.audio.misound.bluetooth.enable=true
+ro.vendor.dolby.dax.version=DAX3_3.6.0.12_r1
+vendor.audio.dolby.ds2.enabled=false
+vendor.audio.dolby.ds2.hardbypass=false
