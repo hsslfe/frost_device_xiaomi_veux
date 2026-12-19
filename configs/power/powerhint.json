@@ -146,6 +146,72 @@
   ],
   "Actions": [
     {
+      "PowerHint": "INTERACTIVE",
+      "Node": "PMQoSCpuDmaLatency",
+      "Duration": 150,
+      "Value": "44"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "CPULittleClusterMinFreq",
+      "Duration": 300,
+      "Value": "1516800"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "CPUBigClusterMinFreq",
+      "Duration": 300,
+      "Value": "2054400"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "UclampTAMin",
+      "Duration": 300,
+      "Value": "50"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "UclampTALatency",
+      "Duration": 300,
+      "Value": "1"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "GPUMinFreq",
+      "Duration": 220,
+      "Value": "650000000"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "CPUBWMinFreq",
+      "Duration": 240,
+      "Value": "5161"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "CPUDDRLatLittleMinFreq",
+      "Duration": 240,
+      "Value": "3879"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "CPUDDRLatBigMinFreq",
+      "Duration": 240,
+      "Value": "5161"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "L3LittleClusterMinFreq",
+      "Duration": 240,
+      "Value": "1171200000"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "L3BigClusterMinFreq",
+      "Duration": 240,
+      "Value": "1497600000"
+    },
+    {
       "PowerHint": "SUSTAINED_PERFORMANCE",
       "Type": "EndHint",
       "Value": "INTERACTION"
@@ -670,6 +736,11 @@
       "Node": "L3BigClusterMinFreq",
       "Duration": 200,
       "Value": "1171200000"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "EndHint",
+      "Value": "INTERACTIVE"
     },
     {
       "PowerHint": "DISPLAY_INACTIVE",
