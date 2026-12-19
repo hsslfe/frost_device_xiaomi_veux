@@ -5,3 +5,6 @@ audio.offload.min.duration.secs=30
 audio.offload.video=true
 ro.af.client_heap_size_kbyte=7168
 ro.audio.spatializer_enabled=false
+
+# Memory pressure
+ro.lmk.kill_heaviest_task=true
