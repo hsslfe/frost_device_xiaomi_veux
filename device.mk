@@ -123,19 +123,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/display/displayconfig.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630947081618265473.xml
 
-# Dolby effects use the India DMS service. Keep the Codec2 decoder stack
-# for AC-3, E-AC-3 and AC-4 on platforms without the stock OMX service.
-AUDIO_FEATURE_ENABLED_DS2_DOLBY_DAP := true
+# The 32-bit OMX service loads the India plugin when DAX support is enabled.
 PRODUCT_PACKAGES += \
     LunarisDolby \
-    libshim_dolby \
-    libstagefright_foundation-v33 \
-    android.hardware.media.c2@1.0.vendor \
-    android.hardware.media.c2@1.1.vendor \
-    android.hardware.media.c2@1.2.vendor \
-    libcodec2_hidl@1.2.vendor \
-    libsfplugin_ccodec_utils.vendor \
-    libcodec2_soft_common.vendor
+    libstagefright_foundation-v33
 
 # DRM
 PRODUCT_PACKAGES += \
@@ -429,8 +420,7 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
     device/xiaomi/veux/vintf/dolby_framework_matrix.xml
 
 DEVICE_MANIFEST_FILE += \
-    device/xiaomi/veux/vintf/manifest.xml \
-    device/xiaomi/veux/vintf/vendor.dolby.media.c2.xml
+    device/xiaomi/veux/vintf/manifest.xml
 
 DEVICE_MATRIX_FILE := \
     hardware/qcom-caf/common/compatibility_matrix.xml
