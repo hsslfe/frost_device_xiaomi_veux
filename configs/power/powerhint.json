@@ -614,37 +614,37 @@
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "PMQoSCpuDmaLatency",
-      "Duration": 300,
+      "Duration": 150,
       "Value": "44"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "UclampTAMin",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "50"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "UclampTALatency",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "1"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPULittleClusterMinFreq",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "1324800"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUBWMinFreq",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "5161"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUBigClusterMinFreq",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "1804800"
     },
     {
@@ -662,13 +662,13 @@
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "CPUDDRLatBigMinFreq",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "5161"
     },
     {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "L3BigClusterMinFreq",
-      "Duration": 300,
+      "Duration": 200,
       "Value": "1171200000"
     },
     {
