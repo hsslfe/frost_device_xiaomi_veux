@@ -273,7 +273,7 @@ class DolbyRepository private constructor(private val context: Context) {
             dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, modifiedGains, profile)
 
             val gainsString = modifiedGains.joinToString(",")
-            prefs.edit().putString(DolbyConstants.PREF_PRESET, gainsString).apply()
+            prefs.edit().remove(presetResponseKey).putString(DolbyConstants.PREF_PRESET, gainsString).apply()
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error setting bass curve: ${e.message}")
             throw e
@@ -322,7 +322,7 @@ class DolbyRepository private constructor(private val context: Context) {
             dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, modifiedGains, profile)
 
             val gainsString = modifiedGains.joinToString(",")
-            prefs.edit().putString(DolbyConstants.PREF_PRESET, gainsString).apply()
+            prefs.edit().remove(presetResponseKey).putString(DolbyConstants.PREF_PRESET, gainsString).apply()
 
             DolbyConstants.dlog(TAG, "setBassLevel: success")
         } catch (e: IllegalArgumentException) {
@@ -394,7 +394,7 @@ class DolbyRepository private constructor(private val context: Context) {
             dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, modifiedGains, profile)
 
             val gainsString = modifiedGains.joinToString(",")
-            prefs.edit().putString(DolbyConstants.PREF_PRESET, gainsString).apply()
+            prefs.edit().remove(presetResponseKey).putString(DolbyConstants.PREF_PRESET, gainsString).apply()
 
             DolbyConstants.dlog(TAG, "setTrebleLevel: success")
         } catch (e: IllegalArgumentException) {
@@ -582,66 +582,66 @@ class DolbyRepository private constructor(private val context: Context) {
             val gains = serializeGains(bandGains, bandMode)
             dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, gains, profile)
             val gainsString = gains.joinToString(",")
-            getProfilePrefs(profile).edit().putString(DolbyConstants.PREF_PRESET, gainsString).apply()
+            getProfilePrefs(profile).edit().remove(presetResponseKey).putString(DolbyConstants.PREF_PRESET, gainsString).apply()
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error setting equalizer gains: ${e.message}")
         }
     }
 
+    private val presetResponseKey = "geq_confirmed_response"
+
+    private fun builtInCurves(): Map<String, IntArray> {
+        val names = context.resources.getStringArray(R.array.dolby_preset_entries)
+        val values = context.resources.getStringArray(R.array.dolby_preset_values)
+        return names.mapIndexed { i, name ->
+            name to requireNotNull(PresetCurve.parse(values[i]))
+        }.toMap()
+    }
+
+    fun getBuiltInPresets(mode: BandMode) = builtInCurves().map { (name, gains) ->
+        EqualizerPreset(name = name, bandGains = deserializeGains(gains, mode), bandMode = mode)
+    }
+
+    @Synchronized
+    fun applyPreset(profile: Int, preset: EqualizerPreset) {
+        val request = if (preset.isUserDefined) {
+            PresetCurve.parse(presetsPrefs.getString(preset.name, null))
+        } else {
+            builtInCurves()[preset.name]
+        } ?: return
+        val param = DsParam.GEQ_BAND_GAINS
+        val before = dolbyEffect.getDapParameter(param, profile)
+        dolbyEffect.setDapParameter(param, request, profile)
+        val after = dolbyEffect.getDapParameter(param, profile)
+        if (!PresetCurve.confirmed(request, before, after)) {
+            Log.w(TAG, "DAP did not confirm the requested preset for profile $profile")
+            return
+        }
+        getProfilePrefs(profile).edit()
+            .putString(DolbyConstants.PREF_PRESET, request.joinToString(","))
+            .putString(presetResponseKey, after.joinToString(","))
+            .apply()
+    }
+
     @Synchronized
     fun getPresetName(profile: Int): String {
+        val custom = context.getString(R.string.dolby_preset_custom)
         return try {
-            val gains = dolbyEffect.getDapParameter(DsParam.GEQ_BAND_GAINS, profile)
-
-            val tenBandGains = gains.filterIndexed { index, _ -> index % 2 == 0 }
-            val currentGainsString = tenBandGains.joinToString(",")
-
-            val presetValues = context.resources.getStringArray(R.array.dolby_preset_values)
-            val presetNames = context.resources.getStringArray(R.array.dolby_preset_entries)
-
-            presetValues.forEachIndexed { index, preset ->
-                val presetTenBand = convertTo10Band(preset)
-                if (gainsMatch(presetTenBand, currentGainsString)) {
-                    return presetNames[index]
-                }
-            }
-
-            presetsPrefs.all.forEach { (name, value) ->
-                val presetTenBand = convertTo10Band(value.toString())
-                if (gainsMatch(presetTenBand, currentGainsString)) {
-                    return name
-                }
-            }
-
-            context.getString(R.string.dolby_preset_custom)
+            val actual = dolbyEffect.getDapParameter(DsParam.GEQ_BAND_GAINS, profile)
+            val prefs = getProfilePrefs(profile)
+            val curve = PresetCurve.identify(
+                actual, prefs.getString(DolbyConstants.PREF_PRESET, null),
+                prefs.getString(presetResponseKey, null)
+            )
+            builtInCurves().entries.firstOrNull { curve.contentEquals(it.value) }?.key
+                ?: presetsPrefs.all.entries.firstOrNull {
+                    curve.contentEquals(PresetCurve.parse(it.value as? String))
+                }?.key
+                ?: custom
         } catch (e: Exception) {
-            DolbyConstants.dlog(TAG, "Error getting preset name: ${e.message}")
-            context.getString(R.string.dolby_preset_custom)
+            Log.w(TAG, "Unable to identify Dolby preset", e)
+            custom
         }
-    }
-
-    private fun convertTo10Band(gainsString: String): String {
-        val gains = gainsString.split(",").map { it.trim().toIntOrNull() ?: 0 }
-
-        if (gains.size == 10) {
-            return gains.joinToString(",")
-        }
-
-        if (gains.size == 20) {
-            val tenBand = gains.filterIndexed { index, _ -> index % 2 == 0 }
-            return tenBand.joinToString(",")
-        }
-
-        return gainsString
-    }
-
-    private fun gainsMatch(gains1: String, gains2: String): Boolean {
-        val g1 = gains1.split(",").map { it.trim().toIntOrNull() ?: 0 }
-        val g2 = gains2.split(",").map { it.trim().toIntOrNull() ?: 0 }
-
-        if (g1.size != g2.size) return false
-
-        return g1.zip(g2).all { (a, b) -> kotlin.math.abs(a - b) <= 1 }
     }
 
     @Synchronized
@@ -871,7 +871,7 @@ class DolbyRepository private constructor(private val context: Context) {
             dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, modifiedGains, profile)
 
             val gainsString = modifiedGains.joinToString(",")
-            prefs.edit().putString(DolbyConstants.PREF_PRESET, gainsString).apply()
+            prefs.edit().remove(presetResponseKey).putString(DolbyConstants.PREF_PRESET, gainsString).apply()
 
             DolbyConstants.dlog(TAG, "setMidLevel: success")
         } catch (e: IllegalArgumentException) {
