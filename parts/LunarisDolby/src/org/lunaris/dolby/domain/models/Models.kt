@@ -11,6 +11,11 @@ enum class BandMode(val value: String, val displayName: String, val bandCount: I
     TWENTY_BAND("20", "20 Bands", 20);
     
     companion object {
+        val DEFAULT_EDITOR_MODE = TWENTY_BAND
+
+        fun editorMode(value: String?): BandMode =
+            values().find { it.value == value } ?: DEFAULT_EDITOR_MODE
+
         fun fromValue(value: String): BandMode {
             return values().find { it.value == value } ?: TEN_BAND
         }
@@ -27,7 +32,7 @@ data class DolbySettings(
     val currentProfile: Int = 0,
     val bassEnhancerEnabled: Boolean = false,
     val volumeLevelerEnabled: Boolean = false,
-    val bandMode: BandMode = BandMode.TEN_BAND
+    val bandMode: BandMode = BandMode.DEFAULT_EDITOR_MODE
 )
 
 data class ProfileSettings(
