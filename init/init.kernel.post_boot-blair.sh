@@ -32,6 +32,7 @@
 #=============================================================================
 
 function configure_zram_parameters() {
+	typeset ram_gib zRamSizeMB size
 	# Round usable KiB up to the RAM tier without promoting exact GiB sizes.
 	ram_gib=$(((MemTotal + 1048575) / 1048576))
 	if [ "$ram_gib" -le 2 ]; then
@@ -42,8 +43,10 @@ function configure_zram_parameters() {
 	[ "$zRamSizeMB" -le 4096 ] || zRamSizeMB=4096
 
 	if [ -f /sys/block/zram0/disksize ]; then
-		# Never reformat an already active swap device.
-		if grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
+		# An initialized device may already belong to another swap manager.
+		if read -r size < /sys/block/zram0/disksize; then
+			[ "$size" = 0 ] || return 0
+		elif grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
 			return
 		fi
 		if [ -f /sys/block/zram0/use_dedup ]; then
