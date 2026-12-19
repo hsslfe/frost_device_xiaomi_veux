@@ -348,7 +348,6 @@ PRODUCT_SHIPPING_API_LEVEL := 30
 # Soong
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH) \
-    hardware/dolby/LunarisDolby \
     hardware/google/interfaces \
     hardware/google/pixel \
     hardware/lineage/interfaces/power-libperfmgr \
