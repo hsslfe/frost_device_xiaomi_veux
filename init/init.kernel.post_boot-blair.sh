@@ -148,6 +148,9 @@ echo 0-7     > /dev/cpuset/foreground/cpus
 [ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
+# Let SurfaceFlinger and RenderEngine use either cluster for demanding frames.
+[ ! -w /dev/cpuset/surfaceflinger/cpus ] || echo 2-7 > /dev/cpuset/surfaceflinger/cpus
+
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
