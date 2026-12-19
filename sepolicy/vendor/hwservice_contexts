@@ -11,3 +11,6 @@ vendor.xiaomi.hardware.mlipay::IMlipayService                                 u:
 
 # Dolby
 vendor.dolby.hardware.dms::IDms                                            u:object_r:hal_dms_hwservice:s0
+
+# Qualcomm radio NV service
+vendor.qti.hardware.radio.qcriNvOpt::IqcriNvOpt                              u:object_r:vendor_hal_rilnv_hwservice:s0
