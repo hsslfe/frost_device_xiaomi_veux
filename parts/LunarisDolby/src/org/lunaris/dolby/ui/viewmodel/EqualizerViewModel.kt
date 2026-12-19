@@ -94,7 +94,7 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
                 currentBandMode = repository.getBandMode()
                 val bandGains = repository.getEqualizerGains(currentProfile, currentBandMode)
 
-                val builtInPresets = repository.getBuiltInPresets(currentBandMode)
+                val builtInPresets = getBuiltInPresets(currentBandMode)
                 val userPresets = repository.getUserPresets()
                 val allPresets = userPresets + builtInPresets
 
@@ -251,6 +251,55 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
         return (lowerGain + ratio * (upperGain - lowerGain)).toInt()
     }
 
+    private fun getBuiltInPresets(bandMode: BandMode): List<EqualizerPreset> {
+        val names = context.resources.getStringArray(R.array.dolby_preset_entries)
+        val values = context.resources.getStringArray(R.array.dolby_preset_values)
+
+        return names.mapIndexed { index, name ->
+            val gains = values[index].split(",").map { it.toInt() }
+
+            val frequencies = when (bandMode) {
+                BandMode.TEN_BAND -> DolbyRepository.BAND_FREQUENCIES_10
+                BandMode.FIFTEEN_BAND -> DolbyRepository.BAND_FREQUENCIES_15
+                BandMode.TWENTY_BAND -> DolbyRepository.BAND_FREQUENCIES_20
+            }
+
+            val tenBandGains = gains.filterIndexed { i, _ -> i % 2 == 0 }
+
+            val targetGains = when (bandMode) {
+                BandMode.TEN_BAND -> tenBandGains
+                BandMode.FIFTEEN_BAND -> {
+                    val result = mutableListOf<Int>()
+                    result.add(tenBandGains[0])
+                    result.add(tenBandGains[0])
+                    result.add(tenBandGains[0])
+                    result.add(tenBandGains[1])
+                    result.add(tenBandGains[2])
+                    result.add(tenBandGains[3])
+                    result.add(tenBandGains[4])
+                    result.add((tenBandGains[4] + tenBandGains[5]) / 2)
+                    result.add(tenBandGains[5])
+                    result.add((tenBandGains[5] + tenBandGains[6]) / 2)
+                    result.add(tenBandGains[6])
+                    result.add((tenBandGains[6] + tenBandGains[7]) / 2)
+                    result.add(tenBandGains[7])
+                    result.add((tenBandGains[7] + tenBandGains[8]) / 2)
+                    result.add(tenBandGains[9])
+                    result
+                }
+                BandMode.TWENTY_BAND -> gains
+            }
+
+            EqualizerPreset(
+                name = name,
+                bandGains = frequencies.mapIndexed { i, freq ->
+                    BandGain(frequency = freq, gain = targetGains.getOrElse(i) { 0 })
+                },
+                bandMode = bandMode
+            )
+        }
+    }
+
     fun setBandMode(mode: BandMode) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -266,11 +315,59 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
     fun setPreset(preset: EqualizerPreset) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                repository.applyPreset(currentProfile, preset)
+                val targetGains = if (preset.bandMode != currentBandMode) {
+                    convertPresetToBandMode(preset, currentBandMode)
+                } else {
+                    preset.bandGains
+                }
+
+                repository.setEqualizerGains(currentProfile, targetGains, currentBandMode)
                 loadEqualizer()
             } catch (e: Exception) {
                 DolbyConstants.dlog(TAG, "Error setting preset: ${e.message}")
             }
+        }
+    }
+
+    private fun convertPresetToBandMode(preset: EqualizerPreset, targetMode: BandMode): List<BandGain> {
+        val sourceFreqs = when (preset.bandMode) {
+            BandMode.TEN_BAND -> DolbyRepository.BAND_FREQUENCIES_10
+            BandMode.FIFTEEN_BAND -> DolbyRepository.BAND_FREQUENCIES_15
+            BandMode.TWENTY_BAND -> DolbyRepository.BAND_FREQUENCIES_20
+        }
+
+        val targetFreqs = when (targetMode) {
+            BandMode.TEN_BAND -> DolbyRepository.BAND_FREQUENCIES_10
+            BandMode.FIFTEEN_BAND -> DolbyRepository.BAND_FREQUENCIES_15
+            BandMode.TWENTY_BAND -> DolbyRepository.BAND_FREQUENCIES_20
+        }
+
+        if (preset.bandGains.size != sourceFreqs.size) {
+            DolbyConstants.dlog(TAG,
+                "Preset band count mismatch: expected ${sourceFreqs.size}, got ${preset.bandGains.size}")
+            return targetFreqs.map { BandGain(frequency = it, gain = 0) }
+        }
+
+        return targetFreqs.map { targetFreq ->
+            val closestIdx = sourceFreqs.indexOfFirst { it >= targetFreq }
+            val gain = when {
+                closestIdx == -1 -> {
+                    preset.bandGains.lastOrNull()?.gain ?: 0
+                }
+                closestIdx == 0 -> {
+                    preset.bandGains.firstOrNull()?.gain ?: 0
+                }
+                else -> {
+                    val prevFreq = sourceFreqs[closestIdx - 1]
+                    val nextFreq = sourceFreqs[closestIdx]
+                    val prevGain = preset.bandGains.getOrNull(closestIdx - 1)?.gain ?: 0
+                    val nextGain = preset.bandGains.getOrNull(closestIdx)?.gain ?: 0
+
+                    val ratio = (targetFreq - prevFreq).toFloat() / (nextFreq - prevFreq)
+                    (prevGain + ratio * (nextGain - prevGain)).toInt()
+                }
+            }
+            BandGain(frequency = targetFreq, gain = gain)
         }
     }
 
@@ -383,7 +480,7 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
     fun resetGains() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val flatPreset = repository.getBuiltInPresets(currentBandMode).first()
+                val flatPreset = getBuiltInPresets(currentBandMode).first()
                 repository.setEqualizerGains(currentProfile, flatPreset.bandGains, currentBandMode)
                 loadEqualizer()
             } catch (e: Exception) {
