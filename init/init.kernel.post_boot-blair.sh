@@ -68,6 +68,27 @@ function configure_zram_parameters() {
 	fi
 }
 
+# Use the stock read-ahead tier for read-only logical partitions only.
+# Leave userdata, snapshots on writable devices and removable storage alone.
+function configure_partition_read_ahead() {
+	typeset block ro queue current target
+	target=128
+	[ "$MemTotal" -le 3145728 ] || target=512
+	for block in /sys/block/dm-*; do
+		[ -r "$block/ro" ] || continue
+		read -r ro < "$block/ro" || continue
+		[ "$ro" = 1 ] || continue
+		queue="$block/queue/read_ahead_kb"
+		[ -r "$queue" ] && [ -w "$queue" ] || continue
+		read -r current < "$queue" || continue
+		case "$current" in
+			''|*[!0-9]*) continue ;;
+		esac
+		[ "$current" -lt "$target" ] || continue
+		echo "$target" > "$queue"
+	done
+}
+
 function configure_memory_parameters() {
 	MemTotal=
 	while read -r field value unit; do
@@ -98,6 +119,7 @@ function configure_memory_parameters() {
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
 	configure_zram_parameters
+	configure_partition_read_ahead
 
 }
 
