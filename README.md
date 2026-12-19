@@ -27,6 +27,19 @@ Xiaomi POCO X4 Pro 5G / Redmi Note 11E Pro / Redmi Note 11 Pro 5G / Redmi Note 1
 See [camera/README.md](camera/README.md) for the companion kernel change,
 required Lunaris framework patch, build steps and hardware verification.
 
+## India display compatibility
+
+After syncing sources and before building, run from the Android source root
+
+```sh
+bash device/xiaomi/veux/tools/apply-india-sdm.sh
+```
+
+The TKCINXM display extension expects the private SDM pipe validity flag at
+offset `0x228`. The patch targets the SM8350 display HAL at `e9bbe9a`.
+It preserves the public interface and the Indian vendor libraries. Repeating
+the command is safe. If the patch fails, review the HAL layout before building.
+
 ## Copyright
 
 ```
