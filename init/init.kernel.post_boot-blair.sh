@@ -116,53 +116,20 @@ function configure_memory_parameters() {
 # Disable Core control on gold
 [ ! -w /sys/devices/system/cpu/cpu6/core_ctl/enable ] || echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
 
-# Setting b.L scheduler parameters
-[ ! -w /proc/sys/kernel/sched_downmigrate ] || echo 65 > /proc/sys/kernel/sched_downmigrate
-[ ! -w /proc/sys/kernel/sched_upmigrate ] || echo 60 > /proc/sys/kernel/sched_upmigrate
-[ ! -w /proc/sys/kernel/sched_group_downmigrate ] || echo 85 > /proc/sys/kernel/sched_group_downmigrate
-[ ! -w /proc/sys/kernel/sched_group_upmigrate ] || echo 85 > /proc/sys/kernel/sched_group_upmigrate
-[ ! -w /proc/sys/kernel/sched_walt_rotate_big_tasks ] || echo 1 > /proc/sys/kernel/sched_walt_rotate_big_tasks
-[ ! -w /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus
-[ ! -w /proc/sys/kernel/sched_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_busy_hysteresis_enable_cpus
-[ ! -w /proc/sys/kernel/sched_ravg_window_nr_ticks ] || echo 5 > /proc/sys/kernel/sched_ravg_window_nr_ticks
-
-# disable unfiltering
-[ ! -w /proc/sys/kernel/sched_task_unfilter_period ] || echo 20000000 > /proc/sys/kernel/sched_task_unfilter_period
-
-# cpuset parameters
+# CASS selects the target CPU within each task's allowed mask.
 echo 0-2     > /dev/cpuset/background/cpus
 echo 0-3     > /dev/cpuset/system-background/cpus
 echo 0-7     > /dev/cpuset/foreground/cpus
 [ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
-# Turn off scheduler boost at the end
-[ ! -w /proc/sys/kernel/sched_boost ] || echo 0 > /proc/sys/kernel/sched_boost
-
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq ] || echo 1113600 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq
 echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
 
 # configure governor settings for gold cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq ] || echo 1228800 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
-
-# Colocation V3 settings
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq ] || echo 680000 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq
-[ ! -w /proc/sys/kernel/sched_min_task_util_for_boost ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_boost
-[ ! -w /proc/sys/kernel/sched_min_task_util_for_colocation ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_colocation
-
-# sched_load_boost as -6 is equivalent to target load as 85. It is per cpu tunable.
-[ ! -w /sys/devices/system/cpu/cpu6/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu6/sched_load_boost
-[ ! -w /sys/devices/system/cpu/cpu7/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu7/sched_load_boost
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load ] || echo 70 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load
 
 # configure input boost settings
 [ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_freq ] || echo "0:1516800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
