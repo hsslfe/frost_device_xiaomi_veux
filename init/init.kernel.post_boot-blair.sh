@@ -107,8 +107,8 @@ function configure_memory_parameters() {
 	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
 	echo 100 > /proc/sys/vm/swappiness
 
-	# Keep the kernel's default reclaim gap under bursty allocations.
-	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 10 > /proc/sys/vm/watermark_scale_factor
+	# Start background reclaim earlier during bursts of app and graphics allocations.
+	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 20 > /proc/sys/vm/watermark_scale_factor
 
 	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
 	# WBT and MQ-deadline handle the corresponding block-layer latency.
