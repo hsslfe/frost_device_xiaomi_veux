@@ -32,6 +32,7 @@
 #=============================================================================
 
 function configure_zram_parameters() {
+	typeset ram_gib zRamSizeMB size
 	# Round usable KiB up to the RAM tier without promoting exact GiB sizes.
 	ram_gib=$(((MemTotal + 1048575) / 1048576))
 	if [ "$ram_gib" -le 2 ]; then
@@ -42,8 +43,10 @@ function configure_zram_parameters() {
 	[ "$zRamSizeMB" -le 4096 ] || zRamSizeMB=4096
 
 	if [ -f /sys/block/zram0/disksize ]; then
-		# Never reformat an already active swap device.
-		if grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
+		# An initialized device may already belong to another swap manager.
+		if read -r size < /sys/block/zram0/disksize; then
+			[ "$size" = 0 ] || return 0
+		elif grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
 			return
 		fi
 		if [ -f /sys/block/zram0/use_dedup ]; then
@@ -68,6 +71,27 @@ function configure_zram_parameters() {
 	fi
 }
 
+# Use the stock read-ahead tier for read-only logical partitions only.
+# Leave userdata, snapshots on writable devices and removable storage alone.
+function configure_partition_read_ahead() {
+	typeset block ro queue current target
+	target=128
+	[ "$MemTotal" -le 3145728 ] || target=512
+	for block in /sys/block/dm-*; do
+		[ -r "$block/ro" ] || continue
+		read -r ro < "$block/ro" || continue
+		[ "$ro" = 1 ] || continue
+		queue="$block/queue/read_ahead_kb"
+		[ -r "$queue" ] && [ -w "$queue" ] || continue
+		read -r current < "$queue" || continue
+		case "$current" in
+			''|*[!0-9]*) continue ;;
+		esac
+		[ "$current" -lt "$target" ] || continue
+		echo "$target" > "$queue"
+	done
+}
+
 function configure_memory_parameters() {
 	MemTotal=
 	while read -r field value unit; do
@@ -86,8 +110,8 @@ function configure_memory_parameters() {
 	# Use a valid swappiness value for the 5.4 kernel and ZRAM.
 	echo 100 > /proc/sys/vm/swappiness
 
-	# Keep the kernel's default reclaim gap under bursty allocations.
-	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 10 > /proc/sys/vm/watermark_scale_factor
+	# Start background reclaim earlier during bursts of app and graphics allocations.
+	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 20 > /proc/sys/vm/watermark_scale_factor
 
 	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
 	# WBT and MQ-deadline handle the corresponding block-layer latency.
@@ -98,6 +122,7 @@ function configure_memory_parameters() {
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
 	configure_zram_parameters
+	configure_partition_read_ahead
 
 }
 
@@ -116,59 +141,42 @@ function configure_memory_parameters() {
 # Disable Core control on gold
 [ ! -w /sys/devices/system/cpu/cpu6/core_ctl/enable ] || echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
 
-# Setting b.L scheduler parameters
-[ ! -w /proc/sys/kernel/sched_downmigrate ] || echo 65 > /proc/sys/kernel/sched_downmigrate
-[ ! -w /proc/sys/kernel/sched_upmigrate ] || echo 60 > /proc/sys/kernel/sched_upmigrate
-[ ! -w /proc/sys/kernel/sched_group_downmigrate ] || echo 85 > /proc/sys/kernel/sched_group_downmigrate
-[ ! -w /proc/sys/kernel/sched_group_upmigrate ] || echo 85 > /proc/sys/kernel/sched_group_upmigrate
-[ ! -w /proc/sys/kernel/sched_walt_rotate_big_tasks ] || echo 1 > /proc/sys/kernel/sched_walt_rotate_big_tasks
-[ ! -w /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus
-[ ! -w /proc/sys/kernel/sched_busy_hysteresis_enable_cpus ] || echo 0 > /proc/sys/kernel/sched_busy_hysteresis_enable_cpus
-[ ! -w /proc/sys/kernel/sched_ravg_window_nr_ticks ] || echo 5 > /proc/sys/kernel/sched_ravg_window_nr_ticks
-
-# disable unfiltering
-[ ! -w /proc/sys/kernel/sched_task_unfilter_period ] || echo 20000000 > /proc/sys/kernel/sched_task_unfilter_period
-
-# cpuset parameters
+# CASS selects the target CPU within each task's allowed mask.
 echo 0-2     > /dev/cpuset/background/cpus
 echo 0-3     > /dev/cpuset/system-background/cpus
 echo 0-7     > /dev/cpuset/foreground/cpus
 [ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
 echo 0-7     > /dev/cpuset/top-app/cpus
 
-# Turn off scheduler boost at the end
-[ ! -w /proc/sys/kernel/sched_boost ] || echo 0 > /proc/sys/kernel/sched_boost
+# Let SurfaceFlinger and RenderEngine use either cluster for demanding frames.
+[ ! -w /dev/cpuset/surfaceflinger/cpus ] || echo 2-7 > /dev/cpuset/surfaceflinger/cpus
 
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq ] || echo 1113600 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq
 echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
 
 # configure governor settings for gold cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/down_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/up_rate_limit_us
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq ] || echo 1228800 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_freq
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
 
-# Colocation V3 settings
-[ ! -w /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq ] || echo 680000 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq ] || echo 0 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/rtg_boost_freq
-[ ! -w /proc/sys/kernel/sched_min_task_util_for_boost ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_boost
-[ ! -w /proc/sys/kernel/sched_min_task_util_for_colocation ] || echo 35 > /proc/sys/kernel/sched_min_task_util_for_colocation
-
-# sched_load_boost as -6 is equivalent to target load as 85. It is per cpu tunable.
-[ ! -w /sys/devices/system/cpu/cpu6/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu6/sched_load_boost
-[ ! -w /sys/devices/system/cpu/cpu7/sched_load_boost ] || echo -6 > /sys/devices/system/cpu/cpu7/sched_load_boost
-[ ! -w /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load ] || echo 70 > /sys/devices/system/cpu/cpufreq/policy6/schedutil/hispeed_load
-
-# configure input boost settings
-[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_freq ] || echo "0:1516800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
-[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_ms ] || echo 120 > /sys/devices/system/cpu/cpu_boost/input_boost_ms
-[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq ] || echo "0:1804800 1:0 2:0 3:0 4:0 5:0 6:2208000 7:0" > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq
-[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms ] || echo 400 > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms
+# Avoid spawning a separate awk process for each devfreq node during boot.
+function set_bus_floor() {
+	typeset node frequencies freq minimum
+	node=$1
+	[ -r "$node/available_frequencies" ] && [ -w "$node/min_freq" ] || return 0
+	read -r frequencies < "$node/available_frequencies" || return 0
+	minimum=
+	for freq in $frequencies; do
+		case "$freq" in
+			''|*[!0-9]*) continue ;;
+		esac
+		[ "$freq" -gt 0 ] || continue
+		if [ -z "$minimum" ] || [ "$freq" -lt "$minimum" ]; then
+			minimum=$freq
+		fi
+	done
+	[ -z "$minimum" ] || echo "$minimum" > "$node/min_freq"
+}
 
 # Enable bus-dcvs
 for device in /sys/devices/platform/soc
@@ -176,8 +184,8 @@ do
 	for cpubw in $device/*cpu-cpu-ddr-bw/devfreq/*cpu-cpu-ddr-bw
 	do
 		[ -e "$cpubw/governor" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$cpubw/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$cpubw/min_freq"
+
+		set_bus_floor "$cpubw"
 		echo "bw_hwmon" > $cpubw/governor
 		echo "762 1144 1720 2086 2597 2929 3879 5161 5931 6881 7980" > $cpubw/bw_hwmon/mbps_zones
 		echo 4 > $cpubw/bw_hwmon/sample_ms
@@ -195,8 +203,8 @@ do
 	for latfloor in $device/*cpu0-cpu*latfloor/devfreq/*cpu0-cpu*latfloor
 	do
 		[ -e "$latfloor/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
+
+		set_bus_floor "$latfloor"
 		echo 8 > $latfloor/polling_interval
 	done
 
@@ -204,8 +212,8 @@ do
 	for latfloor in $device/*cpu6-cpu*latfloor/devfreq/*cpu6-cpu*latfloor
 	do
 		[ -e "$latfloor/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
+
+		set_bus_floor "$latfloor"
 		echo 8 > $latfloor/polling_interval
 	done
 
@@ -213,8 +221,8 @@ do
 	for memlat in $device/*lat/devfreq/*lat
 	do
 		[ -e "$memlat/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$memlat/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$memlat/min_freq"
+
+		set_bus_floor "$memlat"
 		echo 8 > $memlat/polling_interval
 		echo 400 > $memlat/mem_latency/ratio_ceil
 	done
