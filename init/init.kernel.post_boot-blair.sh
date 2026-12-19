@@ -159,12 +159,6 @@ echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
 
-# configure input boost settings
-[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_freq ] || echo "0:1516800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
-[ ! -w /sys/devices/system/cpu/cpu_boost/input_boost_ms ] || echo 120 > /sys/devices/system/cpu/cpu_boost/input_boost_ms
-[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq ] || echo "0:1804800 1:0 2:0 3:0 4:0 5:0 6:2208000 7:0" > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq
-[ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms ] || echo 400 > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms
-
 # Avoid spawning a separate awk process for each devfreq node during boot.
 function set_bus_floor() {
 	typeset node frequencies freq minimum
