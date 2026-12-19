@@ -159,14 +159,33 @@ echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
 [ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq ] || echo "0:1804800 1:0 2:0 3:0 4:0 5:0 6:2208000 7:0" > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_freq
 [ ! -w /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms ] || echo 400 > /sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms
 
+# Avoid spawning a separate awk process for each devfreq node during boot.
+function set_bus_floor() {
+	typeset node frequencies freq minimum
+	node=$1
+	[ -r "$node/available_frequencies" ] && [ -w "$node/min_freq" ] || return 0
+	read -r frequencies < "$node/available_frequencies" || return 0
+	minimum=
+	for freq in $frequencies; do
+		case "$freq" in
+			''|*[!0-9]*) continue ;;
+		esac
+		[ "$freq" -gt 0 ] || continue
+		if [ -z "$minimum" ] || [ "$freq" -lt "$minimum" ]; then
+			minimum=$freq
+		fi
+	done
+	[ -z "$minimum" ] || echo "$minimum" > "$node/min_freq"
+}
+
 # Enable bus-dcvs
 for device in /sys/devices/platform/soc
 do
 	for cpubw in $device/*cpu-cpu-ddr-bw/devfreq/*cpu-cpu-ddr-bw
 	do
 		[ -e "$cpubw/governor" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$cpubw/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$cpubw/min_freq"
+
+		set_bus_floor "$cpubw"
 		echo "bw_hwmon" > $cpubw/governor
 		echo "762 1144 1720 2086 2597 2929 3879 5161 5931 6881 7980" > $cpubw/bw_hwmon/mbps_zones
 		echo 4 > $cpubw/bw_hwmon/sample_ms
@@ -184,8 +203,8 @@ do
 	for latfloor in $device/*cpu0-cpu*latfloor/devfreq/*cpu0-cpu*latfloor
 	do
 		[ -e "$latfloor/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
+
+		set_bus_floor "$latfloor"
 		echo 8 > $latfloor/polling_interval
 	done
 
@@ -193,8 +212,8 @@ do
 	for latfloor in $device/*cpu6-cpu*latfloor/devfreq/*cpu6-cpu*latfloor
 	do
 		[ -e "$latfloor/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$latfloor/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$latfloor/min_freq"
+
+		set_bus_floor "$latfloor"
 		echo 8 > $latfloor/polling_interval
 	done
 
@@ -202,8 +221,8 @@ do
 	for memlat in $device/*lat/devfreq/*lat
 	do
 		[ -e "$memlat/available_frequencies" ] || continue
-		min_freq=$(awk '{ for (i = 1; i <= NF; i++) if ($i > 0 && (!min || $i < min)) min = $i } END { if (min) print min }' "$memlat/available_frequencies")
-		[ -z "$min_freq" ] || echo "$min_freq" > "$memlat/min_freq"
+
+		set_bus_floor "$memlat"
 		echo 8 > $memlat/polling_interval
 		echo 400 > $memlat/mem_latency/ratio_ceil
 	done
