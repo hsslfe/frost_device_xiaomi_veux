@@ -202,6 +202,11 @@ ro.media.xml_variant.profiles=_blair
 vendor.media.target_variant=_blair
 vendor.netflix.bsp_rev=Q4350-32962-1
 
+# Power HAL
+vendor.powerhal.interaction.min=700
+vendor.powerhal.interaction.max=3000
+vendor.powerhal.interaction.offset=250
+
 # Perf
 ro.vendor.extension_library=libqti-perfd-client.so
 
