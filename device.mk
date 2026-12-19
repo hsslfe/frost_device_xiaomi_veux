@@ -102,10 +102,6 @@ PRODUCT_SET_DEBUGFS_RESTRICTIONS := true
 PRODUCT_PACKAGES += \
     DeviceAsWebcam
 
-# Device-specific settings
-PRODUCT_PACKAGES += \
-    DSPVolumeSynchronizer
-
 # Display
 PRODUCT_PACKAGES += \
     vendor.qti.hardware.display.composer-service \
@@ -123,8 +119,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/display/displayconfig.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630947081618265473.xml
 
-# Dolby
-$(call inherit-product, hardware/dolby/dolby.mk)
+# The 32-bit OMX service loads the India plugin when DAX support is enabled.
+PRODUCT_PACKAGES += \
+    LunarisDolby \
+    libstagefright_foundation-v33
 
 # DRM
 PRODUCT_PACKAGES += \
@@ -414,7 +412,8 @@ PRODUCT_COPY_FILES += \
 # VINTF
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
     hardware/qcom-caf/common/vendor_framework_compatibility_matrix.xml \
-    hardware/xiaomi/vintf/xiaomi_framework_compatibility_matrix.xml
+    hardware/xiaomi/vintf/xiaomi_framework_compatibility_matrix.xml \
+    device/xiaomi/veux/vintf/dolby_framework_matrix.xml
 
 DEVICE_MANIFEST_FILE += \
     device/xiaomi/veux/vintf/manifest.xml
