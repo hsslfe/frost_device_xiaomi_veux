@@ -154,14 +154,14 @@
     {
       "PowerHint": "INTERACTIVE",
       "Node": "CPULittleClusterMinFreq",
-      "Duration": 300,
-      "Value": "1516800"
+      "Duration": 400,
+      "Value": "1804800"
     },
     {
       "PowerHint": "INTERACTIVE",
       "Node": "CPUBigClusterMinFreq",
-      "Duration": 300,
-      "Value": "2054400"
+      "Duration": 400,
+      "Value": "2208000"
     },
     {
       "PowerHint": "INTERACTIVE",
@@ -255,6 +255,16 @@
       "Node": "GPUMaxFreq",
       "Duration": 0,
       "Value": "390000000"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "INTERACTIVE"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "INTERACTIVE"
     },
     {
       "PowerHint": "INTERACTION",
