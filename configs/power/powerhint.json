@@ -295,6 +295,16 @@
       "Value": "INTERACTIVE"
     },
     {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "GAME_LOADING"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "GAME_LOADING"
+    },
+    {
       "PowerHint": "INTERACTION",
       "Type": "EndHint",
       "Value": "DISABLE_TA_BOOST"
@@ -728,6 +738,36 @@
       "Value": "1497600000"
     },
     {
+      "PowerHint": "GAME_LOADING",
+      "Node": "CPUBigClusterMinFreq",
+      "Duration": 1500,
+      "Value": "2054400"
+    },
+    {
+      "PowerHint": "GAME_LOADING",
+      "Node": "CPULittleClusterMinFreq",
+      "Duration": 1500,
+      "Value": "1516800"
+    },
+    {
+      "PowerHint": "GAME_LOADING",
+      "Node": "CPUDDRLatBigMinFreq",
+      "Duration": 1500,
+      "Value": "5161"
+    },
+    {
+      "PowerHint": "GAME_LOADING",
+      "Node": "UclampTAMin",
+      "Duration": 1500,
+      "Value": "50"
+    },
+    {
+      "PowerHint": "GAME_LOADING",
+      "Node": "UclampTALatency",
+      "Duration": 1500,
+      "Value": "1"
+    },
+    {
       "PowerHint": "DISPLAY_UPDATE_IMMINENT",
       "Node": "PMQoSCpuDmaLatency",
       "Duration": 150,
@@ -818,6 +858,16 @@
       "PowerHint": "DISPLAY_INACTIVE",
       "Type": "EndHint",
       "Value": "DISPLAY_UPDATE_IMMINENT"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "EndHint",
+      "Value": "GAME_LOADING"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
+      "Value": "GAME_LOADING"
     }
   ]
 }
