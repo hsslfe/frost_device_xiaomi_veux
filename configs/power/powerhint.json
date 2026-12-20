@@ -305,6 +305,26 @@
       "Value": "GAME_LOADING"
     },
     {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "EXPENSIVE_RENDERING"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "EXPENSIVE_RENDERING"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "GAME"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "GAME"
+    },
+    {
       "PowerHint": "INTERACTION",
       "Type": "EndHint",
       "Value": "DISABLE_TA_BOOST"
