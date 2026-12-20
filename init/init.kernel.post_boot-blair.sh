@@ -114,7 +114,7 @@ function configure_memory_parameters() {
 	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 20 > /proc/sys/vm/watermark_scale_factor
 
 	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
-	# WBT and MQ-deadline handle the corresponding block-layer latency.
+	# Leave foreground I/O prioritization to the block scheduler.
 	[ ! -w /proc/sys/vm/dirty_background_bytes ] || echo 33554432 > /proc/sys/vm/dirty_background_bytes
 	[ ! -w /proc/sys/vm/dirty_bytes ] || echo 134217728 > /proc/sys/vm/dirty_bytes
 	# Disable the feature of watermark boost for 8G and below device
@@ -256,10 +256,16 @@ for policy in policy0 policy6; do
 	[ ! -w "$limit" ] || echo 500 > "$limit"
 done
 
-# Restore the kernel's non-rotational writeback target if disabled.
+# Respect BFQ's own writeback policy. Only restore WBT on mq-deadline.
 queue=/sys/block/sda/queue
-if [ -w "$queue/wbt_lat_usec" ] && read -r target < "$queue/wbt_lat_usec" && [ "$target" = 0 ]; then
-	echo -1 > "$queue/wbt_lat_usec"
+if [ -r "$queue/scheduler" ] && read -r schedulers < "$queue/scheduler"; then
+	case "$schedulers" in
+		*"[mq-deadline]"*)
+			if [ -w "$queue/wbt_lat_usec" ] && read -r target < "$queue/wbt_lat_usec" && [ "$target" = 0 ]; then
+				echo -1 > "$queue/wbt_lat_usec"
+			fi
+			;;
+	esac
 fi
 
 configure_memory_parameters

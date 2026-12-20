@@ -41,9 +41,10 @@ on boot
     # Set the default message loglevel to KERN_INFO
     write /proc/sys/kernel/printk "4 6 1 7"
 
-    # Use MQ-Deadline with block writeback throttling to limit read latency
-    # under sustained background writes. Keep removable MMC policy unchanged.
+    # Use BFQ on the userdata LUN with mq-deadline as a fallback.
     write /sys/block/sda/queue/scheduler mq-deadline
+    write /sys/block/sda/queue/scheduler bfq
+    write /sys/block/sda/queue/iosched/slice_idle 0
     write /sys/block/sdb/queue/scheduler mq-deadline
     write /sys/block/sdc/queue/scheduler mq-deadline
     write /sys/block/sdd/queue/scheduler mq-deadline
