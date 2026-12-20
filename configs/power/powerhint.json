@@ -142,6 +142,22 @@
       "Values": ["0", "1"],
       "DefaultIndex": 0,
       "ResetOnInit": true
+    },
+    {
+      "Name": "SchedutilRateLimitPolicy0",
+      "Path": "/sys/devices/system/cpu/cpufreq/policy0/schedutil/rate_limit_us",
+      "Values": ["0", "500"],
+      "DefaultIndex": 1,
+      "ResetOnInit": true,
+      "AllowFailure": true
+    },
+    {
+      "Name": "SchedutilRateLimitPolicy6",
+      "Path": "/sys/devices/system/cpu/cpufreq/policy6/schedutil/rate_limit_us",
+      "Values": ["0", "500"],
+      "DefaultIndex": 1,
+      "ResetOnInit": true,
+      "AllowFailure": true
     }
   ],
   "Actions": [
@@ -210,6 +226,18 @@
       "Node": "L3BigClusterMinFreq",
       "Duration": 240,
       "Value": "1497600000"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "SchedutilRateLimitPolicy0",
+      "Duration": 400,
+      "Value": "0"
+    },
+    {
+      "PowerHint": "INTERACTIVE",
+      "Node": "SchedutilRateLimitPolicy6",
+      "Duration": 400,
+      "Value": "0"
     },
     {
       "PowerHint": "SUSTAINED_PERFORMANCE",
@@ -443,6 +471,18 @@
       "Node": "L3BigClusterMinFreq",
       "Duration": 1800,
       "Value": "1497600000"
+    },
+    {
+      "PowerHint": "LAUNCH",
+      "Node": "SchedutilRateLimitPolicy0",
+      "Duration": 300,
+      "Value": "0"
+    },
+    {
+      "PowerHint": "LAUNCH",
+      "Node": "SchedutilRateLimitPolicy6",
+      "Duration": 300,
+      "Value": "0"
     },
     {
       "PowerHint": "CAMERA_STREAMING_LOW",
@@ -746,6 +786,18 @@
       "Node": "L3BigClusterMinFreq",
       "Duration": 200,
       "Value": "1171200000"
+    },
+    {
+      "PowerHint": "DISPLAY_UPDATE_IMMINENT",
+      "Node": "SchedutilRateLimitPolicy0",
+      "Duration": 120,
+      "Value": "0"
+    },
+    {
+      "PowerHint": "DISPLAY_UPDATE_IMMINENT",
+      "Node": "SchedutilRateLimitPolicy6",
+      "Duration": 120,
+      "Value": "0"
     },
     {
       "PowerHint": "DISPLAY_INACTIVE",
