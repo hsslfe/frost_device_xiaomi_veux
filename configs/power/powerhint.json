@@ -158,6 +158,14 @@
       "DefaultIndex": 1,
       "ResetOnInit": true,
       "AllowFailure": true
+    },
+    {
+      "Name": "AdpfHwui",
+      "Type": "Event",
+      "Paths": ["<AdpfConfig>:HWUI"],
+      "Values": ["HWUI"],
+      "DefaultIndex": 0,
+      "ResetOnInit": false
     }
   ],
   "Actions": [
@@ -194,13 +202,13 @@
     {
       "PowerHint": "INTERACTIVE",
       "Node": "GPUMinFreq",
-      "Duration": 220,
+      "Duration": 400,
       "Value": "650000000"
     },
     {
       "PowerHint": "INTERACTIVE",
       "Node": "CPUBWMinFreq",
-      "Duration": 240,
+      "Duration": 400,
       "Value": "5161"
     },
     {
@@ -238,6 +246,30 @@
       "Node": "SchedutilRateLimitPolicy6",
       "Duration": 400,
       "Value": "0"
+    },
+    {
+      "PowerHint": "PER_ADPF_SESSION_FIRST_FRAME",
+      "Node": "GPUMinFreq",
+      "Duration": 50,
+      "Value": "490000000"
+    },
+    {
+      "PowerHint": "PER_ADPF_SESSION_FIRST_FRAME",
+      "Node": "CPUBWMinFreq",
+      "Duration": 33,
+      "Value": "3879"
+    },
+    {
+      "PowerHint": "ALL_ADPF_SESSIONS_FIRST_FRAME",
+      "Node": "GPUMinFreq",
+      "Duration": 50,
+      "Value": "650000000"
+    },
+    {
+      "PowerHint": "ALL_ADPF_SESSIONS_FIRST_FRAME",
+      "Node": "CPUBWMinFreq",
+      "Duration": 33,
+      "Value": "5161"
     },
     {
       "PowerHint": "SUSTAINED_PERFORMANCE",
@@ -325,6 +357,26 @@
       "Value": "GAME"
     },
     {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "PER_ADPF_SESSION_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "PER_ADPF_SESSION_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "EndHint",
+      "Value": "ALL_ADPF_SESSIONS_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "SUSTAINED_PERFORMANCE",
+      "Type": "MaskHint",
+      "Value": "ALL_ADPF_SESSIONS_FIRST_FRAME"
+    },
+    {
       "PowerHint": "INTERACTION",
       "Type": "EndHint",
       "Value": "DISABLE_TA_BOOST"
@@ -351,7 +403,7 @@
       "PowerHint": "INTERACTION",
       "Node": "UclampTAMin",
       "Duration": 0,
-      "Value": "35"
+      "Value": "25"
     },
     {
       "PowerHint": "INTERACTION",
@@ -917,6 +969,26 @@
       "PowerHint": "DISPLAY_INACTIVE",
       "Type": "EndHint",
       "Value": "EXPENSIVE_RENDERING"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "EndHint",
+      "Value": "PER_ADPF_SESSION_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
+      "Value": "PER_ADPF_SESSION_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "EndHint",
+      "Value": "ALL_ADPF_SESSIONS_FIRST_FRAME"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
+      "Value": "ALL_ADPF_SESSIONS_FIRST_FRAME"
     }
   ],
   "AdpfConfig": [
@@ -943,6 +1015,40 @@
       "ReportingRateLimitNs": 8333333,
       "TargetTimeFactor": 1.0,
       "StaleTimeFactor": 3.0
+    },
+    {
+      "Name": "HWUI",
+      "PID_On": true,
+      "PID_Po": 3.0,
+      "PID_Pu": 2.0,
+      "PID_I": 0.0,
+      "PID_I_Init": 0,
+      "PID_I_High": 0,
+      "PID_I_Low": 0,
+      "PID_Do": 0.0,
+      "PID_Du": 0.0,
+      "SamplingWindow_P": 1,
+      "SamplingWindow_I": 1,
+      "SamplingWindow_D": 1,
+      "UclampMin_On": true,
+      "UclampMin_Init": 128,
+      "UclampMin_LoadUp": 384,
+      "UclampMin_LoadReset": 256,
+      "UclampMin_High": 512,
+      "UclampMin_Low": 0,
+      "ReportingRateLimitNs": 8333333,
+      "TargetTimeFactor": 1.0,
+      "StaleTimeFactor": 3.0,
+      "HeuristicBoost_On": true,
+      "HBoostModerateJankThreshold": 2,
+      "HBoostSevereJankThreshold": 5,
+      "HBoostOffMaxAvgDurRatio": 2.0,
+      "HBoostSevereJankPidPu": 0.5,
+      "HBoostUclampMinFloorRange": [256, 384],
+      "HBoostUclampMinCeilingRange": [576, 704],
+      "JankCheckTimeFactor": 1.2,
+      "LowFrameRateThreshold": 20,
+      "MaxRecordsNum": 8
     }
   ]
 }
