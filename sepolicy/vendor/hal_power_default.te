@@ -5,6 +5,8 @@ allow hal_power_default proc_touchpanel:file rw_file_perms;
 # Hold a CPU idle latency request during display updates.
 allow hal_power_default vendor_latency_device:chr_file { open write };
 
-# Apply per-thread utilization clamps for app and compositor hint sessions.
+# App threads carry per-user MLS categories. ADPF needs to set their
+# utilization clamps from the Power HAL domain.
+typeattribute hal_power_default mlstrustedsubject;
 allow hal_power_default self:capability sys_nice;
 allow hal_power_default { appdomain surfaceflinger system_server }:process setsched;
