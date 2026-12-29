@@ -8,3 +8,5 @@ ro.audio.spatializer_enabled=false
 
 # Memory pressure
 ro.lmk.kill_heaviest_task=true
+# Keep recent cached processes through brief low-watermark dips.
+ro.lmk.lowmem_min_oom_score=930
