@@ -1,1 +1,4 @@
 hal_client_domain(system_server, hal_dms)
+
+# USB data charging policy
+allow system_server vendor_sysfs_usb_data_pause:file { getattr open read write };

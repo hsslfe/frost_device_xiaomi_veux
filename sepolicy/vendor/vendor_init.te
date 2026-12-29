@@ -1,2 +1,5 @@
 # Fingerprint
 set_prop(vendor_init, vendor_fp_prop)
+
+# USB data charging policy
+allow vendor_init vendor_sysfs_usb_data_pause:file setattr;
