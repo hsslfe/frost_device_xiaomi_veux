@@ -44,11 +44,8 @@ function configure_zram_parameters() {
 
 	if [ -f /sys/block/zram0/disksize ]; then
 		# An initialized device may already belong to another swap manager.
-		if read -r size < /sys/block/zram0/disksize; then
-			[ "$size" = 0 ] || return 0
-		elif grep -q '/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
-			return
-		fi
+		read -r size < /sys/block/zram0/disksize || return 0
+		[ "$size" = 0 ] || return 0
 		if [ -f /sys/block/zram0/use_dedup ]; then
 			echo 1 > /sys/block/zram0/use_dedup
 		fi
@@ -58,10 +55,10 @@ function configure_zram_parameters() {
 
 		# ZRAM may use more memory than it saves if SLAB_STORE_USER
 		# debug option is enabled.
-		if [ -e /sys/kernel/slab/zs_handle ]; then
+		if [ -w /sys/kernel/slab/zs_handle/store_user ]; then
 			echo 0 > /sys/kernel/slab/zs_handle/store_user
 		fi
-		if [ -e /sys/kernel/slab/zspage ]; then
+		if [ -w /sys/kernel/slab/zspage/store_user ]; then
 			echo 0 > /sys/kernel/slab/zspage/store_user
 		fi
 
