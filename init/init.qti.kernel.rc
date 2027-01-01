@@ -76,6 +76,9 @@ on property:sys.boot_completed=1
     write /dev/cpuset/top-app/cpus 0-7
     write /dev/cpuset/background/cpus 0-5
     write /dev/cpuset/system-background/cpus 0-5
+    # Apply the device writeback limits from vendor_init after platform defaults.
+    write /proc/sys/vm/dirty_background_bytes 33554432
+    write /proc/sys/vm/dirty_bytes 134217728
     start kernel-boot
     start kernel-post-boot
 

@@ -113,10 +113,6 @@ function configure_memory_parameters() {
 	# Start background reclaim earlier during bursts of app and graphics allocations.
 	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 20 > /proc/sys/vm/watermark_scale_factor
 
-	# Bound buffered write bursts rather than allowing RAM-sized dirty queues.
-	# Leave foreground I/O prioritization to the block scheduler.
-	[ ! -w /proc/sys/vm/dirty_background_bytes ] || echo 33554432 > /proc/sys/vm/dirty_background_bytes
-	[ ! -w /proc/sys/vm/dirty_bytes ] || echo 134217728 > /proc/sys/vm/dirty_bytes
 	# Disable the feature of watermark boost for 8G and below device
 	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
