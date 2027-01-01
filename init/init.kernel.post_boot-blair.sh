@@ -215,32 +215,22 @@ do
 		echo 8 > $latfloor/polling_interval
 	done
 
-	# configure mem_latency settings for DDR scaling
-	for memlat in $device/*lat/devfreq/*lat
-	do
+	# Program each memory latency monitor once. Only the performance
+	# cores use the L3 writeback filter.
+	for memlat in "$device"/*lat/devfreq/*lat; do
 		[ -e "$memlat/available_frequencies" ] || continue
-
 		set_bus_floor "$memlat"
-		echo 8 > $memlat/polling_interval
-		echo 400 > $memlat/mem_latency/ratio_ceil
-	done
-
-	#Gold CPU6 L3 ratio ceil
-	for l3gold in $device/*cpu6-cpu-l3-lat/devfreq/*cpu6-cpu-l3-lat
-	do
-		[ -e "$l3gold/mem_latency/ratio_ceil" ] || continue
-		echo 4000 > $l3gold/mem_latency/ratio_ceil
-		echo 25000 > $l3gold/mem_latency/wb_filter_ratio
-		echo 60 > $l3gold/mem_latency/wb_pct_thres
-	done
-
-	#Gold CPU7 L3 ratio ceil
-	for l3gold in $device/*cpu7-cpu-l3-lat/devfreq/*cpu7-cpu-l3-lat
-	do
-		[ -e "$l3gold/mem_latency/ratio_ceil" ] || continue
-		echo 4000 > $l3gold/mem_latency/ratio_ceil
-		echo 25000 > $l3gold/mem_latency/wb_filter_ratio
-		echo 60 > $l3gold/mem_latency/wb_pct_thres
+		[ ! -w "$memlat/polling_interval" ] || echo 8 > "$memlat/polling_interval"
+		monitor="$memlat/mem_latency"
+		[ -w "$monitor/ratio_ceil" ] || continue
+		case "$memlat" in
+			*cpu[67]-cpu-l3-lat)
+				echo 4000 > "$monitor/ratio_ceil"
+				[ ! -w "$monitor/wb_filter_ratio" ] || echo 25000 > "$monitor/wb_filter_ratio"
+				[ ! -w "$monitor/wb_pct_thres" ] || echo 60 > "$monitor/wb_pct_thres"
+				;;
+			*) echo 400 > "$monitor/ratio_ceil" ;;
+		esac
 	done
 
 done
