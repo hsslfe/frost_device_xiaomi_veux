@@ -134,13 +134,28 @@ function configure_memory_parameters() {
 # Disable Core control on gold
 [ ! -w /sys/devices/system/cpu/cpu6/core_ctl/enable ] || echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
 
-# configure governor settings for silver cluster
-echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
+# Preserve a running governor when it is already configured.
+function select_governor() {
+	typeset path current
+	path=$1
+	[ -w "$path" ] || return 0
+	if [ -r "$path" ] && read -r current < "$path" && [ "$current" = "$2" ]; then
+		return 0
+	fi
+	echo "$2" > "$path"
+}
 
-# configure governor settings for gold cluster
-echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy6/scaling_governor
-echo 691200 > /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
+for policy in /sys/devices/system/cpu/cpufreq/policy0 /sys/devices/system/cpu/cpufreq/policy6; do
+	select_governor "$policy/scaling_governor" schedutil
+	# Start at the hardware floor before Power HAL takes over.
+	if [ -w "$policy/scaling_min_freq" ] && [ -r "$policy/cpuinfo_min_freq" ] &&
+	   read -r floor < "$policy/cpuinfo_min_freq"; then
+		case "$floor" in
+			''|*[!0-9]*|0) continue ;;
+		esac
+		echo "$floor" > "$policy/scaling_min_freq"
+	fi
+done
 
 # Avoid spawning a separate awk process for each devfreq node during boot.
 function set_bus_floor() {
@@ -169,7 +184,7 @@ do
 		[ -e "$cpubw/governor" ] || continue
 
 		set_bus_floor "$cpubw"
-		echo "bw_hwmon" > $cpubw/governor
+		select_governor "$cpubw/governor" bw_hwmon
 		echo "762 1144 1720 2086 2597 2929 3879 5161 5931 6881 7980" > $cpubw/bw_hwmon/mbps_zones
 		echo 4 > $cpubw/bw_hwmon/sample_ms
 		echo 68 > $cpubw/bw_hwmon/io_percent
