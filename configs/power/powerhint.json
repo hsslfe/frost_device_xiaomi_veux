@@ -968,7 +968,17 @@
     },
     {
       "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
+      "Value": "INTERACTION"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
       "Type": "EndHint",
+      "Value": "DISPLAY_UPDATE_IMMINENT"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
       "Value": "DISPLAY_UPDATE_IMMINENT"
     },
     {
@@ -984,6 +994,11 @@
     {
       "PowerHint": "DISPLAY_INACTIVE",
       "Type": "EndHint",
+      "Value": "EXPENSIVE_RENDERING"
+    },
+    {
+      "PowerHint": "DISPLAY_INACTIVE",
+      "Type": "MaskHint",
       "Value": "EXPENSIVE_RENDERING"
     },
     {
