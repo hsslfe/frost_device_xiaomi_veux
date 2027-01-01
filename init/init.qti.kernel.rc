@@ -70,6 +70,12 @@ service kernel-post-boot /vendor/bin/sh /vendor/bin/init.kernel.post_boot.sh
 on property:sys.boot_completed=1
     write /dev/kmsg "Boot completed "
     write /proc/sys/vm/page-cluster 0
+    # SM6375 has six efficiency CPUs and two performance CPUs.
+    # Keep both performance CPUs available to foreground and display work.
+    write /dev/cpuset/foreground/cpus 0-7
+    write /dev/cpuset/top-app/cpus 0-7
+    write /dev/cpuset/background/cpus 0-5
+    write /dev/cpuset/system-background/cpus 0-5
     start kernel-boot
     start kernel-post-boot
 

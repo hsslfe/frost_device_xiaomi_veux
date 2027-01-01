@@ -141,16 +141,6 @@ function configure_memory_parameters() {
 # Disable Core control on gold
 [ ! -w /sys/devices/system/cpu/cpu6/core_ctl/enable ] || echo 0 > /sys/devices/system/cpu/cpu6/core_ctl/enable
 
-# CASS selects the target CPU within each task's allowed mask.
-echo 0-2     > /dev/cpuset/background/cpus
-echo 0-3     > /dev/cpuset/system-background/cpus
-echo 0-7     > /dev/cpuset/foreground/cpus
-[ ! -w /dev/cpuset/foreground/boost/cpus ] || echo 4-7 > /dev/cpuset/foreground/boost/cpus
-echo 0-7     > /dev/cpuset/top-app/cpus
-
-# Let SurfaceFlinger and RenderEngine use either cluster for demanding frames.
-[ ! -w /dev/cpuset/surfaceflinger/cpus ] || echo 2-7 > /dev/cpuset/surfaceflinger/cpus
-
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 echo 576000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
