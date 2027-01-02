@@ -425,13 +425,13 @@
       "PowerHint": "INTERACTION",
       "Node": "UclampFgMin",
       "Duration": 0,
-      "Value": "30"
+      "Value": "0"
     },
     {
       "PowerHint": "INTERACTION",
       "Node": "UclampFgWinMin",
       "Duration": 0,
-      "Value": "30"
+      "Value": "0"
     },
     {
       "PowerHint": "INTERACTION",
