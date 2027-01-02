@@ -35,6 +35,7 @@ class DolbyEffectService : Service() {
     private lateinit var deviceStateManager: DeviceStateManager
     private var previousActiveDevice: AudioDeviceInfo? = null
     private var wasPlaybackActive = false
+    private var skipInitialStartApply = false
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
@@ -83,6 +84,7 @@ class DolbyEffectService : Service() {
             repository.applySavedState()
         }
 
+        skipInitialStartApply = true
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
         audioManager.registerAudioPlaybackCallback(playbackCallback, handler)
         Log.d(TAG, "Dolby effect service created")
@@ -155,7 +157,11 @@ class DolbyEffectService : Service() {
         "name=$productName,type=$type,id=$id,address=$address,isSink=$isSink"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        repository.applySavedState()
+        if (skipInitialStartApply) {
+            skipInitialStartApply = false
+        } else {
+            repository.applySavedState()
+        }
         return START_STICKY
     }
 
