@@ -255,15 +255,13 @@ vendor.usb.use_gadget_hal=1
 wifi.aware.interface=wifi-aware0
 
 # Smoothness & Scrolling
-persist.sys.perf.scroll_opt=true
-persist.sys.perf.scroll_opt.heavy_app=1
 ro.vendor.perf.framepacing.enable=1
 
 # HWUI Optimization
 debug.hwui.use_hint_manager=true
 debug.sf.enable_adpf_cpu_hint=true
 debug.hwui.use_buffer_age=true
-debug.hwui.target_cpu_time_percent=50
+debug.hwui.target_cpu_time_percent=65
 
 # Dolby and Mi Sound (OS1.0.9.0.TKCINXM)
 persist.vendor.audio.misound.disable=true
