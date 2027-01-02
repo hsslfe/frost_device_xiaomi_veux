@@ -19,6 +19,17 @@ class PowerHintTest(unittest.TestCase):
     def actions(self, hint):
         return [a for a in self.data["Actions"] if a["PowerHint"] == hint]
 
+    def test_node_paths(self):
+        seen = set()
+        for name, node in self.nodes.items():
+            self.assertNotIn("Path", node, name)
+            self.assertIsInstance(node["Paths"], list, name)
+            self.assertTrue(node["Paths"], name)
+            for path in node["Paths"]:
+                self.assertTrue(path, name)
+                self.assertNotIn(path, seen)
+                seen.add(path)
+
     def test_references(self):
         self.assertEqual(len(self.nodes), len(self.data["Nodes"]))
         for hint in self.hints:
