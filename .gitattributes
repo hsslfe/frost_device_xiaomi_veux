@@ -1,2 +1,3 @@
 # Unified diff context lines intentionally contain a single space.
 patches/torch-strength/*.patch -whitespace
+patches/power/*.patch -whitespace

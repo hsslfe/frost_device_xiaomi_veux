@@ -1,0 +1,24 @@
+diff --git a/power-libperfmgr/aidl/service.cpp b/power-libperfmgr/aidl/service.cpp
+index 86cce7a..960a4d3 100644
+--- a/power-libperfmgr/aidl/service.cpp
++++ b/power-libperfmgr/aidl/service.cpp
+@@ -24,6 +24,8 @@
+ #include <perfmgr/HintManager.h>
+ #include <processgroup/processgroup.h>
+ 
++#include <signal.h>
++
+ #include <thread>
+ 
+ #include "MetricUploader.h"
+@@ -42,6 +44,10 @@ using ::android::perfmgr::HintManager;
+ constexpr std::string_view kPowerHalInitProp("vendor.powerhal.init");
+ 
+ int main() {
++    // A dumpsys reader can close the pipe before the last stats write.
++    // Let writes return EPIPE instead of terminating the power service.
++    signal(SIGPIPE, SIG_IGN);
++
+     android::base::SetDefaultTag(LOG_TAG);
+     android::base::SetMinimumLogSeverity(android::base::INFO);
+     // Parse config but do not start the looper
