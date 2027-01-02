@@ -15,6 +15,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.R
@@ -30,12 +31,14 @@ class AppProfileMonitorService : Service() {
     private lateinit var appProfileManager: AppProfileManager
     private lateinit var dolbyRepository: DolbyRepository
     private lateinit var audioManager: AudioManager
+    private lateinit var powerManager: PowerManager
     private val lastPackageName = AtomicReference<String?>(null)
     private var originalProfile: Int = -1
     private var isMonitoring = false
     private var pendingSwitchRunnable: Runnable? = null
     private var hasOriginalProfile = false
     private var lastProfileChangeTime: Long = 0
+    private var lastQueryTime: Long = 0
 
     private val checkForegroundAppRunnable = object : Runnable {
         override fun run() {
@@ -51,6 +54,7 @@ class AppProfileMonitorService : Service() {
         appProfileManager = AppProfileManager(this)
         dolbyRepository = DolbyRepository.getInstance(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -92,6 +96,7 @@ class AppProfileMonitorService : Service() {
     private fun startMonitoring() {
         if (!isMonitoring) {
             isMonitoring = true
+            lastQueryTime = System.currentTimeMillis() - CHECK_INTERVAL
             DolbyConstants.dlog(TAG, "Started monitoring foreground app (original profile: $originalProfile)")
             handler.post(checkForegroundAppRunnable)
         }
@@ -109,6 +114,8 @@ class AppProfileMonitorService : Service() {
                 pendingSwitchRunnable?.let { switchHandler.removeCallbacks(it) }
                 pendingSwitchRunnable = null
             }
+            lastPackageName.set(null)
+            lastQueryTime = 0L
             
             if (hasOriginalProfile && originalProfile >= 0) {
                 DolbyConstants.dlog(TAG, "Restoring original profile: $originalProfile")
@@ -149,6 +156,9 @@ class AppProfileMonitorService : Service() {
 
     private fun checkForegroundApp() {
         try {
+            if (!powerManager.isInteractive) {
+                return
+            }
             val prefs = getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
             val headphoneOnlyMode = prefs.getBoolean("app_profile_headphone_only", false)
             
@@ -172,6 +182,9 @@ class AppProfileMonitorService : Service() {
                 pendingSwitchRunnable = Runnable {
                     synchronized(this) {
                         try {
+                            if (!isMonitoring) {
+                                return@Runnable
+                            }
                             if (headphoneOnlyMode && !isHeadphoneConnected()) {
                                 DolbyConstants.dlog(TAG, "Headphones disconnected, aborting profile switch")
                                 return@Runnable
@@ -228,8 +241,14 @@ class AppProfileMonitorService : Service() {
     private fun getForegroundPackage(): String? {
         val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val currentTime = System.currentTimeMillis()
-        
-        val usageEvents = usageStatsManager.queryEvents(currentTime - 1000, currentTime)
+        val startTime = if (lastQueryTime > 0L) {
+            maxOf(lastQueryTime, currentTime - MAX_QUERY_WINDOW)
+        } else {
+            currentTime - CHECK_INTERVAL
+        }
+        lastQueryTime = currentTime
+
+        val usageEvents = usageStatsManager.queryEvents(startTime, currentTime)
         val event = UsageEvents.Event()
         
         var lastPackage: String? = null
@@ -277,6 +296,7 @@ class AppProfileMonitorService : Service() {
     companion object {
         private const val TAG = "AppProfileMonitor"
         private const val CHECK_INTERVAL = 2000L
+        private const val MAX_QUERY_WINDOW = 10000L
         private const val SWITCH_DELAY = 300L
 
         private const val PREF_MONITORING_ENABLED = "app_profile_monitoring_enabled"
