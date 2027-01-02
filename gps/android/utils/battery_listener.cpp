@@ -192,8 +192,9 @@ BatteryListenerImpl::~BatteryListenerImpl()
                         r.description().c_str());
             }
         }
+        mDone = true;
     }
-    mDone = true;
+    mCond.notify_one();
     if (NULL !=  mThread) {
         mThread->join();
     }
@@ -246,7 +247,11 @@ Return<void> BatteryListenerImpl::healthInfoChanged_2_1(
 static sp<BatteryListenerImpl> batteryListener;
 
 bool batteryPropertiesListenerIsCharging() {
-    return batteryListener->isCharging();
+    sp<BatteryListenerImpl> listener = batteryListener;
+    if (listener == nullptr) {
+        return false;
+    }
+    return listener->isCharging();
 }
 
 status_t batteryPropertiesListenerInit(BatteryListenerImpl::cb_fn_t cb) {
