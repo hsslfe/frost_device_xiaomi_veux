@@ -74,6 +74,9 @@ on property:sys.boot_completed=1
     write /dev/cpuset/top-app/cpus 0-7
     write /dev/cpuset/background/cpus 0-5
     write /dev/cpuset/system-background/cpus 0-5
+    write /dev/cpuset/restricted/cpus 0-5
+    # Keep SurfaceFlinger off IRQ-heavy CPUs 0-1 while allowing performance cores.
+    write /dev/cpuset/surfaceflinger/cpus 2-7
     # Apply the device writeback limits from vendor_init after platform defaults.
     write /proc/sys/vm/dirty_background_bytes 33554432
     write /proc/sys/vm/dirty_bytes 134217728
