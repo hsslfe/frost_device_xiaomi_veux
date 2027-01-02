@@ -108,7 +108,7 @@ function configure_memory_parameters() {
 	echo 100 > /proc/sys/vm/swappiness
 
 	# Start background reclaim earlier during bursts of app and graphics allocations.
-	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 20 > /proc/sys/vm/watermark_scale_factor
+	[ ! -w /proc/sys/vm/watermark_scale_factor ] || echo 50 > /proc/sys/vm/watermark_scale_factor
 
 	# Disable the feature of watermark boost for 8G and below device
 	if [ "$MemTotal" -le 8388608 ] && [ -w /proc/sys/vm/watermark_boost_factor ]; then
@@ -257,5 +257,13 @@ if [ -r "$queue/scheduler" ] && read -r schedulers < "$queue/scheduler"; then
 fi
 
 configure_memory_parameters
+
+# Prefer FQ pacing when the running kernel supports BBR.
+if [ -w /proc/sys/net/core/default_qdisc ] && [ -r /proc/sys/net/ipv4/tcp_available_congestion_control ]; then
+	read -r tcp_cc < /proc/sys/net/ipv4/tcp_available_congestion_control
+	case " $tcp_cc " in
+		*" bbr "*) echo fq > /proc/sys/net/core/default_qdisc ;;
+	esac
+fi
 
 setprop vendor.post_boot.parsed 1
